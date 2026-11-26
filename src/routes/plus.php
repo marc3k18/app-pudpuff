@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 if ($chemin === '/plus') {
     $liens = [
-        ['/plus/aide', 'aide', 'Aide et ressources', 'Ligne J\'ARRÊTE, SMAT, trucs contre les envies'],
         ['/plus/notifications', 'cloche', 'Notifications', 'Rappel du matin, bilan du soir, achat attendu'],
         ['/plus/corriger', 'annuler', 'Corriger une journée', 'Ajouter ou retirer des cigarettes, changer une heure'],
         ['/admin', 'reglages', 'Administration', 'Tous les réglages et les listes'],
@@ -15,24 +14,6 @@ if ($chemin === '/plus') {
     foreach ($liens as [$href, $ic, $t, $s]) $h .= '<li><a href="' . $href . '">' . icone($ic) . '<span><strong>' . e($t) . '</strong><small>' . e($s) . '</small></span></a></li>';
     $h .= '</ul>' . form('/deconnexion', '<button type="submit" class="lien">' . icone('sortir', 18) . ' Me déconnecter</button>') . '</section>';
     page('Plus', $h, '/plus');
-}
-
-if ($chemin === '/plus/aide') {
-    $h = '<section class="bloc"><h1>Aide</h1><p>Tu n\'es pas obligé de faire ça seul. Ces ressources sont gratuites.</p><ul class="ressources">';
-    foreach (q('SELECT nom, telephone, url, details FROM ressources ORDER BY ordre, id')->fetchAll() as $r) {
-        $h .= '<li><strong>' . e($r['nom']) . '</strong>';
-        if ($r['telephone']) {
-            $tel = preg_replace('~[^0-9+]~', '', (string)$r['telephone']);
-            $h .= '<a class="tel" href="tel:' . e($tel) . '">' . e($r['telephone']) . '</a>';
-        }
-        if ($r['url']) $h .= '<a href="' . e($r['url']) . '" rel="noopener noreferrer" target="_blank">' . e(preg_replace('~^https?://~', '', (string)$r['url'])) . '</a>';
-        if ($r['details']) $h .= '<span>' . e($r['details']) . '</span>';
-        $h .= '</li>';
-    }
-    $h .= '</ul></section><section class="bloc"><h2>Pendant une envie</h2><ul class="liste-simple">';
-    foreach (q('SELECT texte FROM trucs WHERE actif = 1 ORDER BY ordre, id')->fetchAll() as $t) $h .= '<li>' . e($t['texte']) . '</li>';
-    $h .= '</ul><p class="petit">Le bouton « J\'ai une envie » part un minuteur de ' . pluriel(reglage_int('minuteur_min'), 'minute', 'minutes') . '.</p></section>';
-    page('Aide', $h, '/plus');
 }
 
 if ($chemin === '/plus/changements') {

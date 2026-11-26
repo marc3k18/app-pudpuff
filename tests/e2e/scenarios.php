@@ -110,12 +110,12 @@ sql("UPDATE declencheurs SET actif = 1 WHERE id = ?", [$dec]);
 
 /* ---------- R05 : baisser d'une, remonter, annuler ---------- */
 section('R05');
-[, , $h] = get('/plan');
+[, , $h] = get('/parcours');
 contient('« Je suis prêt à baisser d\'une » offert', 'Je suis prêt à baisser d', $h);
 contient('« Je remonte d\'une » offert', 'Je remonte d', $h);
 $r = post('/plan/ajuster', ['delta' => '-1']);
-egal('baisser : retour au plan', '/plan', lieu($r));
-[, , $h] = get('/plan');
+egal('baisser : retour au parcours', '/parcours', lieu($r));
+[, , $h] = get('/parcours');
 contient('message sans commentaire', 'À partir de demain : 13 par jour. Tu peux revenir à 14 quand tu veux.', $h);
 absent('après « baisser » : plus de « baisser »', 'Je suis prêt à baisser', $h);
 absent('après « baisser » : plus de « remonter »', 'Je remonte', $h);
@@ -130,7 +130,7 @@ post('/plan/ajuster', ['delta' => '1']);
 $heure = t('2026-12-09 09:00');
 [, , $h] = get('/');
 egal('remonter : demain à 15', 15, etat_page($h)['permises'] ?? null);
-contient('les boutons reviennent le lendemain', 'Je suis prêt à baisser', get('/plan')[2]);
+contient('les boutons reviennent le lendemain', 'Je suis prêt à baisser', get('/parcours')[2]);
 post('/plan/ajuster', ['delta' => '7']);
 egal('delta invalide refusé', 0, (int)val("SELECT COUNT(*) FROM methodes_historique WHERE effet > '2026-12-09'"));
 
@@ -199,3 +199,19 @@ preg_match_all('~<text class="t fin c-(dep|ref)"[^>]*>([^<]+)</text>~u', $h, $fi
 egal('dernière valeur de la courbe du dépensé = total dépensé du tableau', $m[1] ?? 'absent', $fins[2][0] ?? 'absent');
 $dec = fn(string $s) => (int)preg_replace('~\D~', '', $s);
 egal('écart entre les courbes = économie du tableau', $dec($m[2] ?? '0'), $dec($fins[2][1] ?? '0') - $dec($fins[2][0] ?? '0'));
+
+/* ---------- R18 : Parcours ---------- */
+section('R18');
+egal('/plan redirige vers /parcours', '/parcours', lieu(get('/plan')));
+egal('/plus/aide redirige vers les ressources du parcours', '/parcours#aide', lieu(get('/plus/aide')));
+[$c, , $h] = get('/parcours');
+egal('/parcours répond', 200, $c);
+foreach (['Je garde un maximum par jour', 'Je baisse par étapes', 'Je change mes habitudes', 'Je fais durer ma cartouche', 'Du monde pour m', 'Ligne J&#039;ARRÊTE', '1 866 527-7383', 'C\'est pour toi si'] as $t) contient("Parcours : « $t »", $t, $h);
+foreach (['0', 'A', 'G', 'B', 'C', 'D', 'F', 'H'] as $m) {
+    contient("méthode $m atteignable depuis le parcours", 'href="/plan/methode?m=' . $m . '"', $h);
+    egal("page de la méthode $m", 200, get('/plan/methode?m=' . $m)[0]);
+}
+$r = post('/plan/apercu', ['m' => 'A', 'depart' => '14', 'n' => '3', 'palier' => '10']);
+egal('aperçu : toujours là', 200, $r[0]);
+contient('aperçu : bouton d\'activation', 'Activer à partir de demain', $r[2]);
+absent('Plus : l\'aide n\'y est plus', 'Aide et ressources', get('/plus')[2]);

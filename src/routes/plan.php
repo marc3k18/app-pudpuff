@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-// Plan (plan 3.5, 4, 4.10) : méthode active, changement avec aperçu, pause, horaire planifié du jour.
+// Parcours (R18) : où j'en suis, choisir ma façon de faire, déclencheurs, aides, ressources, quand je serai prêt à arrêter.
+// Les routes /plan/* restent (méthode, aperçu, activation, pause, horaire, ajuster). Seule la page /plan devient /parcours.
 
 const NOMS_METHODES = [
     '0' => 'Objectif fixe',
@@ -101,7 +102,7 @@ function form_methode(string $m, array $v, int $permisAuj): string
 
 if ($chemin === '/plan/methode') {
     $m = (string)($_GET['m'] ?? '');
-    if (!isset(NOMS_METHODES[$m])) redirect('/plan');
+    if (!isset(NOMS_METHODES[$m])) redirect('/parcours');
     $permisAuj = (int)(ligne_plan(aujourdhui())['permises'] ?? 0);
     $aide = match ($m) {
         'D' => '<p class="petit">Cette méthode ne mène pas à zéro : pour la dernière étape, passe à une autre méthode.</p>',
@@ -110,7 +111,7 @@ if ($chemin === '/plan/methode') {
     };
     $v = is_array($_SESSION['plan_val'] ?? null) ? $_SESSION['plan_val'] : [];
     unset($_SESSION['plan_val']);
-    page(NOMS_METHODES[$m], '<section class="bloc"><h1>' . e(NOMS_METHODES[$m]) . '</h1>' . $aide . '<p>La valeur de départ proposée est ton objectif d\'aujourd\'hui (' . $permisAuj . '). Le changement commence demain.</p>' . form_methode($m, $v, $permisAuj) . '<p><a href="/plan">Retour</a></p></section>', '/plan');
+    page(NOMS_METHODES[$m], '<section class="bloc"><h1>' . e(NOMS_METHODES[$m]) . '</h1>' . $aide . '<p>La valeur de départ proposée est ton objectif d\'aujourd\'hui (' . $permisAuj . '). Le changement commence demain.</p>' . form_methode($m, $v, $permisAuj) . '<p><a href="/parcours#methodes">Retour</a></p></section>', '/parcours');
 }
 
 if ($post && in_array($chemin, ['/plan/apercu', '/plan/activer'], true)) {
@@ -136,7 +137,7 @@ if ($post && in_array($chemin, ['/plan/apercu', '/plan/activer'], true)) {
         unset($p['date']);
         activer_methode($m, $p, $horaire);
         flash('C\'est noté : « ' . NOMS_METHODES[$m] . ' » commence demain.');
-        redirect('/plan');
+        redirect('/parcours');
     }
     $demain = jour_ajoute(aujourdhui(), 1);
     $ctx = ['eveil' => eveil_minutes(reglage_int('lever_min'), reglage_int('coucher_min')), 'depart_f' => array_sum(array_map(fn($x) => (int)$x['quantite'], moments_actifs()))];
@@ -162,7 +163,7 @@ if ($post && in_array($chemin, ['/plan/apercu', '/plan/activer'], true)) {
         . (count($ap) >= 120 ? '<p class="petit">Aperçu limité à 120 jours.</p>' : '')
         . '<form method="post" action="/plan/activer" class="form">' . $cache . bouton('Activer à partir de demain', 'btn grand') . '</form>'
         . '<p><a href="/plan/methode?m=' . e(rawurlencode($m)) . '">Modifier</a></p></section>';
-    page('Aperçu', $h, '/plan');
+    page('Aperçu', $h, '/parcours');
 }
 
 /**
@@ -198,26 +199,26 @@ if ($post && $chemin === '/plan/ajuster') {
     $act = activation_pour(aujourdhui());
     if (!in_array($delta, ['-1', '1'], true) || !$act || $act['methode'] !== '0' || activation_prevue()) {
         flash('Rien de changé.');
-        redirect('/plan');
+        redirect('/parcours');
     }
     $max = (int)$act['params']['max'];
     $n = max(0, min(80, $max + (int)$delta));
     if ($n !== $max) activer_methode('0', ['max' => $n], (bool)(int)$act['horaire']);
     flash($n < $max ? 'À partir de demain : ' . $n . ' par jour. Tu peux revenir à ' . $max . ' quand tu veux.' : 'À partir de demain : ' . $n . ' par jour.');
-    redirect('/plan');
+    redirect('/parcours');
 }
 
 if ($post && $chemin === '/plan/annuler-changement') {
     q('DELETE FROM methodes_historique WHERE effet > ?', [aujourdhui()]);
     flash('Changement annulé : demain, ton plan reste comme aujourd\'hui.');
-    redirect('/plan');
+    redirect('/parcours');
 }
 
 if ($post && $chemin === '/plan/pause') {
     $j = (string)($_POST['jours'] ?? '');
     demarrer_pause($j === 'reprise' ? null : max(1, min(60, (int)$j)));
     flash('Pause prévue à partir de demain.');
-    redirect('/plan');
+    redirect('/parcours');
 }
 
 if ($post && $chemin === '/plan/reprendre') {
@@ -234,17 +235,41 @@ if ($post && $chemin === '/plan/horaire') {
         q('INSERT INTO horaire_jour (jour, idx, minute) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE minute = VALUES(minute)', [aujourdhui(), $idx, $m]);
         flash('Heure déplacée pour aujourd\'hui.');
     }
-    redirect('/plan');
+    redirect('/parcours');
 }
 
-if ($chemin === '/plan') {
+/** R18 : les 8 méthodes regroupées en 4 familles, avec « c'est pour toi si ». */
+const FAMILLES = [
+    ['titre' => 'Je garde un maximum par jour', 'pour_toi' => 'Tu veux te stabiliser avant de baisser.', 'methodes' => ['0']],
+    ['titre' => 'Je baisse par étapes', 'pour_toi' => 'Tu veux un calendrier qui avance sans y penser.', 'methodes' => ['G', 'A', 'B', 'C']],
+    ['titre' => 'Je change mes habitudes', 'pour_toi' => 'Tes cigarettes sont liées à des moments précis.', 'methodes' => ['F', 'D']],
+    ['titre' => 'Je fais durer ma cartouche', 'pour_toi' => 'Tu raisonnes en cartouches et en argent.', 'methodes' => ['H']],
+];
+const DESC_METHODES = [
+    '0' => 'Le même maximum chaque jour.',
+    'A' => 'Une cigarette de moins à intervalle régulier.',
+    'G' => 'Une de moins chaque semaine.',
+    'B' => 'Une baisse en pourcentage, au moins une par semaine.',
+    'C' => 'Tu choisis le palier et la date; la baisse se répartit.',
+    'D' => 'Un délai minimum entre deux cigarettes, qui grandit chaque jour.',
+    'F' => 'Tes moments de la journée, retirés du plus facile au plus dur.',
+    'H' => 'Faire durer la cartouche jusqu\'au prochain achat.',
+];
+
+if ($chemin === '/plan') redirect('/parcours');
+if ($chemin === '/plus/aide') redirect('/parcours#aide');
+
+if ($chemin === '/parcours') {
     $auj = aujourdhui();
     $act = activation_pour($auj);
     $prev = activation_prevue();
     $l = ligne_plan($auj);
-    $h = '<section class="bloc"><h1>Ton plan</h1>';
+    $h = '<section class="bloc"><h1>Ton parcours</h1><h2 class="visuel-cache">Où j\'en suis</h2>';
     if ($act) {
-        $h .= '<p class="gros">' . e(NOMS_METHODES[$act['methode']] ?? '') . '</p><p>' . e(resume_methode((string)$act['methode'], $act['params'])) . '</p>';
+        $nbC = reglage_int('nb_cartouche');
+        $permis = (int)($l['permises'] ?? 0);
+        $h .= '<p class="gros">' . e(pluriel($permis, 'cigarette', 'cigarettes')) . ' par jour' . ($permis > 0 ? ', une cartouche aux ' . e(number_format((float)cible_duree_cartouche($nbC, $permis), 0, ',', ' ')) . ' jours' : '') . '</p>'
+            . '<p>' . e(NOMS_METHODES[$act['methode']] ?? '') . ', depuis le ' . e(date_fr(max((string)$act['effet'], date_depart()), true)) . '. ' . e(resume_methode((string)$act['methode'], $act['params'])) . '</p>';
         if ((int)$act['horaire']) $h .= '<p>Avec horaire planifié.</p>';
         if ($act['methode'] === 'C') {
             $inactifs = (int)q('SELECT COUNT(*) FROM plan_jours WHERE hist_id = ? AND (pause = 1 OR prolongation = 1)', [$act['id']])->fetchColumn();
@@ -275,20 +300,33 @@ if ($chemin === '/plan') {
         $h .= '</ul></section>';
     }
 
-    $h .= '<section class="bloc"><h2>Changer de méthode</h2><p class="petit">Une seule méthode à la fois. Le changement commence demain; aujourd\'hui garde son objectif.</p><ul class="methodes">';
-    $desc = [
-        '0' => 'Le même maximum chaque jour.',
-        'A' => 'Une cigarette de moins à intervalle régulier.',
-        'G' => 'Une de moins chaque semaine.',
-        'B' => 'Une baisse en pourcentage, au moins une par semaine.',
-        'C' => 'Tu choisis le palier et la date; la baisse se répartit.',
-        'D' => 'Un délai minimum entre deux cigarettes, qui grandit chaque jour.',
-        'F' => 'Tes moments de la journée, retirés du plus facile au plus dur.',
-        'H' => 'Faire durer la cartouche jusqu\'au prochain achat.',
-    ];
-    foreach (NOMS_METHODES as $k => $n) {
-        $cur = $act && (string)$act['methode'] === (string)$k ? ' aria-current="true"' : '';
-        $h .= '<li><a href="/plan/methode?m=' . e(rawurlencode((string)$k)) . '"' . $cur . '>' . e($n) . '<small>' . e($desc[$k]) . '</small></a></li>';
+
+    // Choisir ma façon de faire : 4 familles repliées, chaque méthode à 2 touchers
+    $h .= '<section class="bloc" id="methodes"><h2>Choisir ma façon de faire</h2>'
+        . '<p class="petit">Une seule méthode à la fois. Les méthodes par étapes baissent toutes seules une fois choisies, selon le calendrier que tu vois dans l\'aperçu. Tu peux changer de méthode n\'importe quand : le changement commence le lendemain.</p>';
+    foreach (FAMILLES as $fa) {
+        $enCours = $act && in_array((string)$act['methode'], $fa['methodes'], true);
+        $h .= '<details class="famille"' . ($enCours ? ' open' : '') . '><summary><strong>' . e($fa['titre']) . '</strong><small>C\'est pour toi si : ' . e(lcfirst($fa['pour_toi'])) . '</small></summary><ul class="methodes">';
+        foreach ($fa['methodes'] as $k) {
+            $cur = $act && (string)$act['methode'] === $k ? ' aria-current="true"' : '';
+            $h .= '<li><a href="/plan/methode?m=' . e(rawurlencode($k)) . '"' . $cur . '>' . e(NOMS_METHODES[$k]) . '<small>' . e(DESC_METHODES[$k]) . '</small></a></li>';
+        }
+        if ($fa['titre'] === 'Je change mes habitudes') $h .= '<li class="petit">Horaire planifié : une option à cocher dans les autres méthodes, qui répartit tes cigarettes dans la journée.</li>';
+        $h .= '</ul></details>';
+    }
+    $h .= '</section>';
+
+    // Du monde pour m'aider (vient de Plus, Aide)
+    $h .= '<section class="bloc" id="aide"><h2>Du monde pour m\'aider</h2><p>Tu n\'es pas obligé de faire ça seul. Ces ressources sont gratuites.</p><ul class="ressources">';
+    foreach (q('SELECT nom, telephone, url, details FROM ressources ORDER BY ordre, id')->fetchAll() as $r) {
+        $h .= '<li><strong>' . e($r['nom']) . '</strong>';
+        if ($r['telephone']) {
+            $tel = preg_replace('~[^0-9+]~', '', (string)$r['telephone']);
+            $h .= '<a class="tel" href="tel:' . e($tel) . '">' . e($r['telephone']) . '</a>';
+        }
+        if ($r['url']) $h .= '<a href="' . e($r['url']) . '" rel="noopener noreferrer" target="_blank">' . e(preg_replace('~^https?://~', '', (string)$r['url'])) . '</a>';
+        if ($r['details']) $h .= '<span>' . e($r['details']) . '</span>';
+        $h .= '</li>';
     }
     $h .= '</ul></section>';
 
@@ -302,5 +340,5 @@ if ($chemin === '/plan') {
             . form('/plan/pause', choix('jours', 'Durée', ['3' => '3 jours', '7' => '7 jours', '14' => '14 jours', 'reprise' => 'Jusqu\'à ce que je reprenne'], '7') . bouton('Prendre une pause à partir de demain', 'btn secondaire'));
     }
     $h .= '</section>';
-    page('Plan', $h, '/plan');
+    page('Parcours', $h, '/parcours');
 }
