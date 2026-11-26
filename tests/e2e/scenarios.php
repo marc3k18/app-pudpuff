@@ -291,3 +291,16 @@ preg_match('~<nav class="nav"[^>]*>(.*?)</nav>~s', $h, $m);
 egal('5 onglets dans l\'ordre', ['Aujourd\'hui', 'Suivi', 'Argent', 'Parcours', 'Plus'], array_map(fn($x) => html_entity_decode($x, ENT_QUOTES), (preg_match_all('~<span>([^<]+)</span>~', $m[1] ?? '', $mm) ? $mm[1] : [])));
 [, , $h] = get('/plus');
 contient('Plus : Nouveautés en ligne discrète', 'Nouveautés de la version', $h);
+
+/* ---------- R33 : accueil réorganisé ---------- */
+section('R33');
+[, , $h] = get('/');
+$e = etat_page($h);
+foreach (['id="j-semaine"', 'id="j-cartouche"', 'id="j-argent"', 'id="j-historique"', 'id="j-derniere"', 'class="actions-rangee"'] as $t) contient("accueil : $t", $t, $h);
+absent('plus de « Annuler la dernière »', 'b-annuler', $h);
+absent('plus de dessin caché dans le bouton principal', 'ic-fume', $h);
+preg_match('~<div class="actions">(.*?)</div></div></div>~s', $h, $m);
+contient('en fixe : « J\'en ai fumé une »', 'id="b-fume"', $m[1] ?? '');
+contient('en fixe : « J\'ai une envie »', 'id="b-envie"', $m[1] ?? '');
+absent('« J\'ai résisté » et « plus tôt » sont dans la page, pas en fixe', 'b-resiste', $m[1] ?? '');
+verifie('argent de la semaine dans l\'état (jours terminés)', isset($e['argent']['semaine_cents']) && is_int($e['argent']['semaine_cents']), $e['argent'] ?? null);

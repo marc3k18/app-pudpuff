@@ -102,7 +102,7 @@ main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 .erreur { color: var(--interdit); font-weight: 600; }
 
 /* ---------- Compteur : le moment fort ---------- */
-.jour { padding-bottom: 9.5rem; }
+.jour { padding-bottom: 6.5rem; }
 .compteur { text-align: center; padding: .5rem 0 1rem; }
 .compteur .date { color: var(--texte-2); margin: 0; font-stretch: 90%; }
 .chiffres {
@@ -147,38 +147,46 @@ main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 .moments span { background: var(--fond-2); border-radius: 999px; padding: .25rem .7rem; font-size: .9rem; }
 .moments span.fini { text-decoration: line-through; color: var(--texte-2); }
 
-/* Cartouche : une barre de 200 cases, sobre */
-.cartouche { padding: 1rem 0; border-top: 1px solid var(--trait); }
-.cartouche p { margin: 0 0 .5rem; }
-.cartouche meter { width: 100%; height: 10px; }
-.cartouche .ligne { display: flex; justify-content: space-between; gap: 1rem; color: var(--texte-2); font-size: .92rem; }
+/* R33 : deux jauges compactes côte à côte (semaine, cartouche). Sobres : le compteur reste le moment fort. */
+.jauges { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: .9rem 0; border-top: 1px solid var(--trait); align-items: start; }
+.jauge p { margin: 0; }
+.jauge summary { list-style: none; cursor: pointer; }
+.jauge summary::-webkit-details-marker { display: none; }
+.jauge-titre { color: var(--texte-2); font-size: .88rem; }
+.jauge-chiffre { font-size: 1.2rem; font-stretch: 88%; font-variant-numeric: tabular-nums; }
+.jauge-chiffre strong { font-size: 1.45rem; }
+.jauge meter { width: 100%; height: 8px; margin: .3rem 0 .15rem; }
+.jauge-detail { color: var(--texte-2); font-size: .85rem; }
+details.jauge[open] { grid-column: 1 / -1; grid-row: 2; }
+.jauge-phrase { margin-top: .5rem !important; font-size: .95rem; }
 meter::-webkit-meter-bar { background: var(--fond-3); border: 0; border-radius: 6px; }
 meter::-webkit-meter-optimum-value, meter::-webkit-meter-suboptimum-value { background: var(--filtre); border-radius: 6px; }
 meter::-webkit-meter-even-less-good-value { background: var(--interdit); border-radius: 6px; }
-.argent { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--trait); }
+.argent { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem 1rem; padding: .9rem 0; border-top: 1px solid var(--trait); }
+.argent .petit { grid-column: 1 / -1; margin: 0; }
 .argent div span { display: block; color: var(--texte-2); font-size: .88rem; }
 .argent div strong { font-size: 1.35rem; font-stretch: 85%; font-variant-numeric: tabular-nums; }
 
-/* ---------- Actions : à portée de pouce ---------- */
+/* ---------- Actions : à portée de pouce. En fixe, les deux gestes fréquents sur une rangée (R33, moins de 170 px avec la barre du bas) ---------- */
 .actions {
   position: fixed; z-index: 15; left: 0; right: 0;
   bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
-  background: linear-gradient(to top, var(--fond) 78%, transparent);
-  padding: 1.2rem 1rem .5rem;
+  background: linear-gradient(to top, var(--fond) 80%, transparent);
+  padding: .9rem 1rem .5rem;
 }
 .actions > * { max-width: 34rem; margin-left: auto; margin-right: auto; }
+.actions-rangee { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
 .btn-fume {
-  display: flex; align-items: center; justify-content: center; gap: .8rem; width: 100%;
-  min-height: 64px; border: 0; border-radius: var(--rayon); cursor: pointer;
-  font: inherit; font-size: 1.25rem; font-weight: 760; font-stretch: 85%;
+  display: flex; align-items: center; justify-content: center; width: 100%;
+  min-height: 60px; border: 0; border-radius: var(--rayon); cursor: pointer;
+  font: inherit; font-size: 1.2rem; font-weight: 760; font-stretch: 85%;
   color: #1b1714;
   background: linear-gradient(90deg, var(--filtre) 0 22%, var(--papier) 22% 100%);
   box-shadow: inset 0 -3px 0 rgba(0,0,0,.18);
 }
-.btn-fume .ic-fume { width: 12px; height: 46px; transform: rotate(90deg); display: none; }
 .btn-fume:active { transform: translateY(1px); box-shadow: none; }
-.actions-2 { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .5rem; }
-.actions-3 { display: flex; justify-content: space-between; margin-top: .25rem; }
+.btn-envie { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 60px; min-width: 6.5rem; padding: .3rem .6rem; border-radius: var(--rayon); border: 2px solid var(--trait); background: var(--fond-2); color: var(--texte); font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; line-height: 1.1; }
+.autres { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; padding: .6rem 0 0; border-top: 1px solid var(--trait); }
 
 .btn, .lien { font: inherit; cursor: pointer; }
 .btn {

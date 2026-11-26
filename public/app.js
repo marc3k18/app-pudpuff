@@ -186,6 +186,8 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     e.cigs.sort((a, b) => a.ts - b.ts);
     e.fumees = e.cigs.length;
     if (e.cartouche) e.cartouche.reste -= delta;
+    // R33 : la jauge de la semaine bouge à chaque tap, même hors ligne
+    if (e.semaine) e.semaine.consomme += delta;
     return e;
   };
 
@@ -267,7 +269,15 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
       mo.hidden = false;
       mo.innerHTML = e.moments.map((m) => '<span class="' + (m.fumees >= m.permis ? 'fini' : '') + '">' + m.nom.replace(/[<>&]/g, '') + ' ' + Math.max(0, m.permis - m.fumees) + '/' + m.permis + '</span>').join('');
     } else mo.hidden = true;
-    // Décompte de cartouche (plan 6.5)
+    // R33 : jauge de la semaine (limite = somme des objectifs, calculée par le serveur), mise à jour hors ligne par appliquer()
+    const sm = e.semaine, js = $('#j-semaine');
+    if (sm) {
+      const rs = sm.limite - sm.consomme;
+      js.innerHTML = '<p class="jauge-titre">Semaine</p><p class="jauge-chiffre"><strong>' + sm.consomme + '</strong> sur ' + sm.limite + '</p>'
+        + '<meter min="0" max="' + Math.max(1, sm.limite) + '" value="' + Math.min(Math.max(1, sm.limite), sm.consomme) + '"></meter>'
+        + '<p class="jauge-detail">' + (rs >= 0 ? 'reste ' + rs : plur(-rs, 'de plus', 'de plus')) + '</p>';
+    }
+    // Décompte de cartouche (plan 6.5) : jauge compacte; la phrase longue devient le détail au toucher
     const c = e.cartouche, cz = $('#j-cartouche');
     if (c) {
       const reste = c.reste;
@@ -278,15 +288,21 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
       } else {
         t += c.depasse > 0 ? 'Ta cartouche a dépassé la cible de ' + plur(c.depasse, 'jour', 'jours') + '. Bravo!' : 'C\'est le jour prévu du prochain achat.';
       }
-      cz.innerHTML = '<p>' + t + '</p><meter min="0" max="' + c.budget + '" low="' + Math.round(c.budget * 0.15) + '" optimum="' + c.budget + '" value="' + Math.max(0, reste) + '"></meter>';
+      const ouvert = cz.open;
+      cz.innerHTML = '<summary><p class="jauge-titre">Cartouche</p><p class="jauge-chiffre">reste <strong>' + Math.max(0, reste) + '</strong></p>'
+        + '<meter min="0" max="' + c.budget + '" low="' + Math.round(c.budget * 0.15) + '" optimum="' + c.budget + '" value="' + Math.max(0, reste) + '"></meter>'
+        + '<p class="jauge-detail">' + (c.jours > 0 ? 'jusqu\'au ' + c.cible_txt : 'cible atteinte') + '</p></summary><p class="jauge-phrase">' + t + '</p>';
+      cz.open = ouvert;
     } else {
-      cz.innerHTML = '<p><a href="/argent#achat">Note ta cartouche pour partir le décompte.</a></p>';
+      cz.innerHTML = '<summary><p class="jauge-titre">Cartouche</p><p class="jauge-detail">pas encore notée</p></summary><p class="jauge-phrase"><a href="/argent#achat">Note ta cartouche pour partir le décompte.</a></p>';
     }
-    // Argent du jour
+    // R33 : argent du jour et de la semaine (jours terminés + aujourd'hui en direct), économie possible en petit
     const a = e.argent;
     const dep = a.nb > 0 ? arrondiDiv(fum * a.prix, a.nb) : 0;
-    const sauve = a.nb > 0 ? arrondiDiv((a.reference - perm) * a.prix, a.nb) : 0;
-    $('#j-argent').innerHTML = '<div><span>Dépensé aujourd\'hui</span><strong>' + argent(dep) + '</strong></div><div><span>Économie possible aujourd\'hui</span><strong>' + argent(sauve) + '</strong></div>';
+    const possible = a.nb > 0 ? arrondiDiv((a.reference - perm) * a.prix, a.nb) : 0;
+    $('#j-argent').innerHTML = '<div><span>Dépensé aujourd\'hui</span><strong>' + argent(dep) + '</strong></div>'
+      + '<div><span>Cette semaine</span><strong>' + argent((a.semaine_cents || 0) + dep) + '</strong></div>'
+      + '<p class="petit">Économie possible aujourd\'hui : ' + argent(possible) + '</p>';
   };
 
   /* Bandeau d'état (role="status") : annulation à rétablir, événement refusé. Disparaît seul. */
@@ -412,7 +428,6 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
   });
   $('#d-double-oui').addEventListener('click', () => { $('#d-double').close(); noter(); });
 
-  $('#b-annuler').addEventListener('click', () => retirer(etat.cigs[etat.cigs.length - 1]));
 
   $('#b-resiste').addEventListener('click', async () => {
     await fileAjout({ type: 'envie', uuid: uuid(), ts: Date.now(), origine: 'bouton', resultat: 'resistee' });

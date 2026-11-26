@@ -30,7 +30,8 @@ function etat_jour(): array
         'serveur_ts' => maintenant() * 1000,
     ];
     $c = cout_jour($auj);
-    $etat['argent'] = ['prix' => $c['prix'], 'nb' => $c['nb'], 'reference' => (int)($l['reference'] ?? reglage_int('reference'))];
+    // R33 : dépensé des jours terminés de la semaine; le téléphone y ajoute la journée en cours, en direct
+    $etat['argent'] = ['prix' => $c['prix'], 'nb' => $c['nb'], 'reference' => (int)($l['reference'] ?? reglage_int('reference')), 'semaine_cents' => resume_argent()['semaine']['termines']];
     $etat['d'] = ($l && $l['methode'] === 'D') ? ['intervalle' => (int)$l['intervalle_min']] : null;
     $etat['horaire'] = ($l && (int)$l['horaire'] && !in_array($l['methode'], ['D', 'F'], true)) ? horaire_du_jour($auj, $permises) : null;
     $dc = decompte_courant();
@@ -199,24 +200,28 @@ if ($chemin === '/') {
         . '<p class="phrase" id="j-phrase"></p>'
         . '</section>'
         . '<div class="quoi" id="j-quoi" hidden><p id="j-quoi-titre">C\'était quoi?</p><div class="puces" id="j-quoi-choix"></div></div>'
+        // R33 : deux jauges compactes (semaine, cartouche), l'argent, puis « dernière il y a » et l'historique
+        . '<section class="jauges" aria-label="Semaine et cartouche">'
+        . '<div class="jauge" id="j-semaine"></div>'
+        . '<details class="jauge" id="j-cartouche"></details>'
+        . '</section>'
+        . '<section class="argent" id="j-argent"></section>'
         . '<section class="infos">'
         . '<p id="j-derniere" class="info">' . icone('horloge', 18) . '<span></span></p>'
         . '<details class="historique" id="j-historique"><summary id="j-historique-titre">Aujourd\'hui</summary><ul id="j-historique-liste"></ul></details>'
         . '<p id="j-prochaine" class="info" hidden>' . icone('horloge', 18) . '<span></span></p>'
         . '<div id="j-moments" class="moments" hidden></div>'
         . '</section>'
-        . '<section class="cartouche" id="j-cartouche"></section>'
-        . '<section class="argent" id="j-argent"></section>'
+        . '<section class="autres">'
+        . '<button type="button" class="btn secondaire" id="b-resiste">' . icone('resiste') . ' J\'ai résisté à une envie</button>'
+        . '<button type="button" class="lien" id="b-plus-tot">J\'en ai fumé une plus tôt</button>'
+        . '</section>'
+        // En fixe : les deux gestes fréquents, sur une même rangée (document 11)
         . '<div class="actions">'
         . '<div class="bandeau" id="j-bandeau" role="status"><span id="j-bandeau-txt"></span><button type="button" class="lien" id="j-bandeau-action" hidden></button></div>'
-        . '<button type="button" class="btn-fume" id="b-fume"><svg class="ic-fume" viewBox="0 0 16 64" aria-hidden="true"><use href="#cig-blanche"/></svg><span>J\'en ai fumé une</span></button>'
-        . '<div class="actions-2">'
-        . '<button type="button" class="btn secondaire" id="b-envie">' . icone('envie') . ' J\'ai une envie</button>'
-        . '<button type="button" class="btn secondaire" id="b-resiste">' . icone('resiste') . ' J\'ai résisté</button>'
-        . '</div>'
-        . '<div class="actions-3">'
-        . '<button type="button" class="lien" id="b-annuler">' . icone('annuler', 18) . ' Annuler la dernière</button>'
-        . '<button type="button" class="lien" id="b-plus-tot">J\'en ai fumé une plus tôt</button>'
+        . '<div class="actions-rangee">'
+        . '<button type="button" class="btn-fume" id="b-fume">J\'en ai fumé une</button>'
+        . '<button type="button" class="btn-envie" id="b-envie">' . icone('envie') . '<span>J\'ai une envie</span></button>'
         . '</div></div></div>'
         . dialogues();
     page(APP_NOM, $corps, '/');
