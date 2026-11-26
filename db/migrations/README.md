@@ -14,3 +14,4 @@ Le compte `pudpuff`@`localhost` n'a que SELECT, INSERT, UPDATE, DELETE : toute m
 | 003_nom_unique.sql | 2026-11-25 | Nom d'utilisateur unique |
 | 004_vocabulaire_argent.sql | 2026-11-25 | R14 : badges et phrase de la cartouche, « économie » au lieu de « sauvé » |
 | 005_question_secondes.sql | 2026-11-25 | R31 : réglage question_secondes (puces du déclencheur) |
+| 006_semaine_debut.sql | 2026-11-26 | R01 : réglage semaine_debut (1 : lundi) |
