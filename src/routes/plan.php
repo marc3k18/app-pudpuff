@@ -336,6 +336,16 @@ if ($chemin === '/parcours') {
     }
     $h .= '</section>';
 
+    // R19 : les aides pour arrêter, fiches actives seulement (Marc les relit et les active dans l'Administration)
+    $fiches = q('SELECT titre, texte, source_nom, source_url FROM fiches_info WHERE actif = 1 ORDER BY ordre, id')->fetchAll();
+    $h .= '<section class="bloc" id="aides"><h2>Les aides pour arrêter</h2>';
+    if (!$fiches) $h .= '<p class="vide">Les fiches sont en relecture. Elles s\'activent dans l\'Administration, Fiches « Les aides pour arrêter ».</p>';
+    foreach ($fiches as $fi) {
+        $h .= '<details class="element fiche"><summary>' . e($fi['titre']) . '</summary><p>' . e($fi['texte']) . '</p>'
+            . '<p class="petit">Source : <a href="' . e($fi['source_url']) . '" rel="noopener noreferrer" target="_blank">' . e($fi['source_nom']) . '</a></p></details>';
+    }
+    $h .= '<p class="petit">Information seulement, sans conseil de traitement. Pour ce qui te convient : ton pharmacien, ton médecin ou la ligne J\'ARRÊTE.</p></section>';
+
     // Du monde pour m'aider (vient de Plus, Aide)
     $h .= '<section class="bloc" id="aide"><h2>Du monde pour m\'aider</h2><p>Tu n\'es pas obligé de faire ça seul. Ces ressources sont gratuites.</p><ul class="ressources">';
     foreach (q('SELECT nom, telephone, url, details FROM ressources ORDER BY ordre, id')->fetchAll() as $r) {

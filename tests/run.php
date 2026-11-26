@@ -572,6 +572,21 @@ if (!$racine) {
         noter_achat(3, 1, 12000, '2026-12-07');
         egal('payé en achats : 120,00 $', 12000, resume_argent()['paye']);
 
+        section('R19 fiches');
+        $refaire();
+        $fi = q('SELECT titre, texte, source_nom, source_url, actif FROM fiches_info ORDER BY ordre')->fetchAll();
+        egal('5 fiches de départ', 5, count($fi));
+        egal('toutes inactives (Marc les relit et les active)', [0], array_values(array_unique(array_map('intval', array_column($fi, 'actif')))));
+        foreach ($fi as $x) {
+            verifie('« ' . $x['titre'] . ' » : source en https', str_starts_with((string)$x['source_url'], 'https://') && $x['source_nom'] !== '');
+            verifie('« ' . $x['titre'] . ' » : aucun dosage ni durée de traitement', !preg_match('~\\bmg\\b|milligramme|semaine|\\bjours?\\b|\\bmois\\b~iu', (string)$x['texte']));
+            verifie('« ' . $x['titre'] . ' » : aucun « tu devrais »', !preg_match('~devrais|devriez|il faut~iu', (string)$x['texte']));
+            verifie('« ' . $x['titre'] . ' » : finit par « Parles-en à ton pharmacien ou à ton médecin. »', str_ends_with((string)$x['texte'], 'Parles-en à ton pharmacien ou à ton médecin.'));
+            verifie('« ' . $x['titre'] . ' » : 800 caractères au plus', mb_strlen((string)$x['texte']) <= 800);
+        }
+        verifie('fiche du coût : aucun chiffre de couverture', !preg_match('~\\d~u', (string)$fi[4]['texte']));
+        egal('fiches_info dans l\'export, pas dans la remise à zéro', [true, false], [in_array('fiches_info', TABLES_EXPORT, true), in_array('fiches_info', TABLES_DONNEES, true)]);
+
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;
         unset($GLOBALS['PUDPUFF_NOW']);

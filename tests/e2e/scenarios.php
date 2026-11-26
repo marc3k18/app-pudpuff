@@ -224,3 +224,17 @@ contient('méthode 0 à 14 : la section apparaît, repliée', '<details class="e
 contient('avec la source', 'cesser-fumer.html', $h);
 absent('pas d\'étape mise en évidence sous un objectif de 14', 'class="atteinte"', $h);
 absent('Progrès : la section n\'y est plus', 'Le jour où tu arrêtes', get('/progres')[2]);
+
+/* ---------- R19 : fiches des aides ---------- */
+section('R19');
+[, , $h] = get('/parcours');
+contient('fiches inactives : en relecture', 'Les fiches sont en relecture', $h);
+$f1 = (int)val("SELECT id FROM fiches_info ORDER BY ordre LIMIT 1");
+$r1 = sql('SELECT titre, texte, source_nom, source_url, ordre FROM fiches_info WHERE id = ?', [$f1])[0];
+post('/admin/liste/fiches_info', ['id' => $f1, 'titre' => $r1['titre'], 'texte' => $r1['texte'], 'source_nom' => $r1['source_nom'], 'source_url' => '', 'ordre' => $r1['ordre'], 'actif' => '1']);
+egal('fiche sans source refusée', 0, (int)val('SELECT actif FROM fiches_info WHERE id = ?', [$f1]));
+post('/admin/liste/fiches_info', ['id' => $f1, 'titre' => $r1['titre'], 'texte' => $r1['texte'], 'source_nom' => $r1['source_nom'], 'source_url' => $r1['source_url'], 'ordre' => $r1['ordre'], 'actif' => '1']);
+egal('activée dans l\'Administration, texte complet gardé (plus de 400 caractères)', [1, $r1['texte']], [(int)val('SELECT actif FROM fiches_info WHERE id = ?', [$f1]), val('SELECT texte FROM fiches_info WHERE id = ?', [$f1])]);
+[, , $h] = get('/parcours');
+contient('fiche active : affichée dans Parcours', e_html($r1['titre']), $h);
+contient('avec son lien « Source »', 'Source : <a href="' . $r1['source_url'], $h);

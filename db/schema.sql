@@ -282,3 +282,14 @@ CREATE TABLE IF NOT EXISTS notifications_envois (
     envoye_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY u_cle (cle)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Fiches « Les aides pour arrêter » (R19) : information seulement, chacune avec sa source. Actives seulement une fois relues par Marc.
+CREATE TABLE IF NOT EXISTS fiches_info (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    titre VARCHAR(100) NOT NULL,
+    texte VARCHAR(800) NOT NULL,
+    source_nom VARCHAR(100) NOT NULL,
+    source_url VARCHAR(300) NOT NULL,
+    ordre SMALLINT NOT NULL DEFAULT 0,
+    actif TINYINT(1) NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

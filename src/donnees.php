@@ -820,4 +820,4 @@ function remise_a_zero(): void
         reglage_set('date_depart', '');
     });
 }
-const TABLES_EXPORT = ['reglages', 'fuseaux', 'prix_cartouche', 'methodes_historique', 'plan_jours', 'pauses', 'ecarts', 'declencheurs', 'moments', 'cigarettes', 'envies', 'horaire_jour', 'formats_achat', 'achats', 'ajustements_stock', 'periodes_cartouche', 'phrases', 'trucs', 'badges', 'badges_obtenus', 'etapes_sante', 'ressources', 'objectif_epargne', 'notifications_envois'];
+const TABLES_EXPORT = ['reglages', 'fuseaux', 'prix_cartouche', 'methodes_historique', 'plan_jours', 'pauses', 'ecarts', 'declencheurs', 'moments', 'cigarettes', 'envies', 'horaire_jour', 'formats_achat', 'achats', 'ajustements_stock', 'periodes_cartouche', 'phrases', 'trucs', 'badges', 'badges_obtenus', 'etapes_sante', 'ressources', 'objectif_epargne', 'notifications_envois', 'fiches_info'];

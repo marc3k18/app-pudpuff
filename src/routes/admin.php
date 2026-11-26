@@ -45,13 +45,14 @@ const LISTES = [
     'trucs' => ['Trucs du minuteur', ['texte' => ['Texte', 'texte'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
     'badges' => ['Étapes et badges', ['type' => ['Type', 'typebadge'], 'nom' => ['Nom', 'texte'], 'description' => ['Description', 'texte'], 'seuil' => ['Seuil (jours, ou cents pour l\'économie)', 'int'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
     'etapes_sante' => ['Étapes santé (Le jour où tu arrêtes)', ['delai_minutes' => ['Délai (minutes)', 'int'], 'delai_texte' => ['Délai affiché', 'texte'], 'texte' => ['Texte', 'texte'], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int']]],
+    'fiches_info' => ['Fiches « Les aides pour arrêter »', ['titre' => ['Titre', 'texte', 100], 'texte' => ['Texte', 'texte', 800], 'source_nom' => ['Source (nom)', 'texte', 100], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Active (relue et approuvée)', 'bool']]],
     'ressources' => ['Ressources d\'aide', ['nom' => ['Nom', 'texte'], 'telephone' => ['Téléphone', 'texte'], 'url' => ['Site', 'url'], 'details' => ['Détails', 'texte'], 'ordre' => ['Ordre', 'int']]],
 ];
 
 const CONTEXTES_PHRASES = ['sous' => 'Sous l\'objectif', 'pile' => 'Pile sur l\'objectif', 'depassement' => 'Dépassement', 'envie' => 'Envie résistée', 'palier' => 'Nouveau palier', 'serie' => 'Série de jours réussis', 'cartouche' => 'Cartouche qui dépasse la cible', 'matin' => 'Matin', 'soir' => 'Soir'];
 const TYPES_BADGES = ['serie' => 'Jours de suite dans l\'objectif', 'cartouche' => 'Cartouche qui dure', 'sauve' => 'Économie par rapport à avant', 'palier' => 'Premier palier plus bas', 'zero' => 'Premier jour sans cigarette'];
 
-function valeur_liste(string $type, mixed $v): mixed
+function valeur_liste(string $type, mixed $v, ?int $max = null): mixed
 {
     $v = is_string($v) ? trim($v) : $v;
     return match ($type) {
@@ -62,7 +63,7 @@ function valeur_liste(string $type, mixed $v): mixed
         'contexte' => isset(CONTEXTES_PHRASES[$v]) ? $v : 'sous',
         'typebadge' => isset(TYPES_BADGES[$v]) ? $v : 'serie',
         'declencheur' => is_numeric($v) && (int)$v > 0 ? (int)$v : null,
-        default => mb_substr((string)$v, 0, 400),
+        default => mb_substr((string)$v, 0, $max ?? 400),
     };
 }
 
@@ -177,10 +178,11 @@ if ($post && preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LIS
         flash('Supprimé.');
     } else {
         $vals = [];
-        foreach ($cols as $c => [, $type]) $vals[$c] = valeur_liste($type, $_POST[$c] ?? ($type === 'bool' ? '0' : ''));
+        foreach ($cols as $c => $def) $vals[$c] = valeur_liste($def[1], $_POST[$c] ?? ($def[1] === 'bool' ? '0' : ''), $def[2] ?? null);
         $requis = array_key_first($cols);
         if ($vals[$requis] === '' || $vals[$requis] === null) { flash('Remplis le premier champ.'); redirect('/admin/liste/' . $table); }
         if ($table === 'etapes_sante' && $vals['source_url'] === null) { flash('Une étape santé doit avoir sa source (adresse https).'); redirect('/admin/liste/' . $table); }
+        if ($table === 'fiches_info' && ($vals['source_url'] === null || $vals['source_nom'] === '')) { flash('Une fiche doit avoir sa source : nom et adresse https.'); redirect('/admin/liste/' . $table); }
         if ($table === 'moments') $vals['difficulte'] = max(1, min(5, (int)$vals['difficulte']));
         $noms = array_keys($vals);
         if ($id > 0) {
@@ -201,12 +203,12 @@ if (preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LISTES[$mm[1
     if ($table === 'etapes_sante') $h .= '<p class="petit">Chaque étape affiche sa source. N\'ajoute que des affirmations tirées d\'une source fiable (Santé Canada).</p>';
     foreach ($rows as $r) {
         $f = '<input type="hidden" name="id" value="' . (int)$r['id'] . '">';
-        foreach ($cols as $c => [$lib, $type]) $f .= champ_liste($c, $type, $r[$c], $lib);
+        foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $r[$c], $def[0]);
         $h .= '<details class="element"><summary>' . e(mb_strimwidth((string)($r[array_key_first($cols)] ?? ''), 0, 70, '...')) . '</summary>'
             . form('/admin/liste/' . $table, $f . '<div class="rangee">' . bouton('Enregistrer', 'btn') . bouton('Supprimer', 'btn secondaire danger', 'action', 'supprimer') . '</div>') . '</details>';
     }
     $f = '';
-    foreach ($cols as $c => [$lib, $type]) $f .= champ_liste($c, $type, $type === 'bool' ? '1' : '', $lib);
+    foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $def[1] === 'bool' && $table !== 'fiches_info' ? '1' : '', $def[0]);
     $h .= '<h2>Ajouter</h2>' . form('/admin/liste/' . $table, $f . bouton('Ajouter', 'btn')) . '</section>';
     page($titre, $h, '/plus');
 }
@@ -311,7 +313,7 @@ if ($chemin === '/admin') {
             }
         }
         if ($g === 'Saisie') $extra = '<p><a href="/admin/liste/declencheurs">Déclencheurs</a> <a href="/admin/liste/phrases">Phrases d\'encouragement</a> <a href="/admin/liste/trucs">Trucs du minuteur</a></p>';
-        if ($g === 'Statistiques') $extra = '<p><a href="/admin/liste/badges">Étapes et badges</a> <a href="/admin/liste/etapes_sante">Étapes santé</a> <a href="/admin/liste/ressources">Ressources d\'aide</a></p>';
+        if ($g === 'Statistiques') $extra = '<p><a href="/admin/liste/badges">Étapes et badges</a> <a href="/admin/liste/etapes_sante">Étapes santé</a> <a href="/admin/liste/ressources">Ressources d\'aide</a> <a href="/admin/liste/fiches_info">Fiches « Les aides pour arrêter »</a></p>';
         $h .= '<section class="bloc" id="' . e($ancre($g)) . '"><h2>' . e($g) . '</h2>'
             . form('/admin/reglages', '<input type="hidden" name="groupe" value="' . e($g) . '">' . implode('', $champs) . bouton('Enregistrer', 'btn'))
             . $extra . '</section>';
