@@ -46,6 +46,7 @@ const LISTES = [
     'badges' => ['Étapes et badges', ['type' => ['Type', 'typebadge'], 'nom' => ['Nom', 'texte'], 'description' => ['Description', 'texte'], 'seuil' => ['Seuil (jours, ou cents pour l\'économie)', 'int'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
     'etapes_sante' => ['Étapes santé (Le jour où tu arrêtes)', ['delai_minutes' => ['Délai (minutes)', 'int'], 'delai_texte' => ['Délai affiché', 'texte'], 'texte' => ['Texte', 'texte'], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int']]],
     'fiches_info' => ['Fiches « Les aides pour arrêter »', ['titre' => ['Titre', 'texte', 100], 'texte' => ['Texte', 'texte', 800], 'source_nom' => ['Source (nom)', 'texte', 100], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Active (relue et approuvée)', 'bool']]],
+    'preparation_arret' => ['Préparation à l\'arrêt', ['texte' => ['Texte', 'texte', 200], 'fait' => ['Fait', 'bool'], 'ordre' => ['Ordre', 'int']]],
     'ressources' => ['Ressources d\'aide', ['nom' => ['Nom', 'texte'], 'telephone' => ['Téléphone', 'texte'], 'url' => ['Site', 'url'], 'details' => ['Détails', 'texte'], 'ordre' => ['Ordre', 'int']]],
 ];
 
@@ -313,7 +314,7 @@ if ($chemin === '/admin') {
             }
         }
         if ($g === 'Saisie') $extra = '<p><a href="/admin/liste/declencheurs">Déclencheurs</a> <a href="/admin/liste/phrases">Phrases d\'encouragement</a> <a href="/admin/liste/trucs">Trucs du minuteur</a></p>';
-        if ($g === 'Statistiques') $extra = '<p><a href="/admin/liste/badges">Étapes et badges</a> <a href="/admin/liste/etapes_sante">Étapes santé</a> <a href="/admin/liste/ressources">Ressources d\'aide</a> <a href="/admin/liste/fiches_info">Fiches « Les aides pour arrêter »</a></p>';
+        if ($g === 'Statistiques') $extra = '<p><a href="/admin/liste/badges">Étapes et badges</a> <a href="/admin/liste/etapes_sante">Étapes santé</a> <a href="/admin/liste/ressources">Ressources d\'aide</a> <a href="/admin/liste/fiches_info">Fiches « Les aides pour arrêter »</a> <a href="/admin/liste/preparation_arret">Préparation à l\'arrêt</a></p>';
         $h .= '<section class="bloc" id="' . e($ancre($g)) . '"><h2>' . e($g) . '</h2>'
             . form('/admin/reglages', '<input type="hidden" name="groupe" value="' . e($g) . '">' . implode('', $champs) . bouton('Enregistrer', 'btn'))
             . $extra . '</section>';

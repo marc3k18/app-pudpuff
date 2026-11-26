@@ -111,6 +111,10 @@ if ($chemin === '/plan/methode') {
     };
     $v = is_array($_SESSION['plan_val'] ?? null) ? $_SESSION['plan_val'] : [];
     unset($_SESSION['plan_val']);
+    // R21 : lien depuis la date d'arrêt, cible et date préremplies (rien n'est activé sans l'aperçu)
+    if ($m === 'C' && !$v && isset($_GET['cible'], $_GET['date']) && ctype_digit((string)$_GET['cible']) && date_valide((string)$_GET['date'])) {
+        $v = ['cible' => (string)min(80, (int)$_GET['cible']), 'date' => (string)$_GET['date']];
+    }
     page(NOMS_METHODES[$m], '<section class="bloc"><h1>' . e(NOMS_METHODES[$m]) . '</h1>' . $aide . '<p>La valeur de départ proposée est ton objectif d\'aujourd\'hui (' . $permisAuj . '). Le changement commence demain.</p>' . form_methode($m, $v, $permisAuj) . '<p><a href="/parcours#methodes">Retour</a></p></section>', '/parcours');
 }
 
@@ -295,6 +299,42 @@ if ($post && $chemin === '/parcours/plan-declencheur') {
     redirect('/parcours#declencheurs');
 }
 
+if ($post && $chemin === '/parcours/date-arret') {
+    $d = (string)($_POST['date'] ?? '');
+    if (($_POST['action'] ?? '') === 'effacer') { reglage_set('date_arret', ''); flash('Date d\'arrêt effacée.'); }
+    elseif (date_valide($d) && $d > aujourdhui()) { reglage_set('date_arret', $d); flash('Date d\'arrêt notée : ' . date_fr($d, true) . '.'); }
+    else flash('Choisis une date après aujourd\'hui.');
+    redirect('/parcours#arret');
+}
+
+if ($post && $chemin === '/parcours/preparation') {
+    q('UPDATE preparation_arret SET fait = 1 - fait WHERE id = ?', [(int)($_POST['id'] ?? 0)]);
+    redirect('/parcours#arret');
+}
+
+/** R21 : « Quand je serai prêt à arrêter ». Replié tant qu'aucune date n'est choisie; la date s'efface en un geste. */
+function bloc_arret(): string
+{
+    $d = reglage('date_arret');
+    if (!date_valide($d)) {
+        return '<details class="element"><summary>Choisir une date d\'arrêt</summary><p class="petit">Facultatif. Rien ne change dans l\'appli tant que tu ne choisis pas une méthode.</p>'
+            . form('/parcours/date-arret', champ('date', 'Ma date d\'arrêt', jour_ajoute(aujourdhui(), 30), 'date', ['min' => jour_ajoute(aujourdhui(), 1), 'required' => true]) . bouton('Noter cette date', 'btn secondaire'), 'form') . '</details>';
+    }
+    $n = jours_entre(aujourdhui(), $d);
+    $h = '<p class="gros">' . e(ucfirst(date_fr($d, true))) . ($n > 0 ? ', dans ' . e(pluriel($n, 'jour', 'jours')) : '') . '</p>'
+        . form('/parcours/date-arret', '<input type="hidden" name="action" value="effacer">' . bouton('Effacer la date', 'lien'), 'form-ligne');
+    $cases = q('SELECT id, texte, fait FROM preparation_arret ORDER BY ordre, id')->fetchAll();
+    if ($cases) {
+        $h .= '<ul class="preparation">';
+        foreach ($cases as $c) {
+            $h .= '<li>' . form('/parcours/preparation', '<input type="hidden" name="id" value="' . (int)$c['id'] . '"><button type="submit" class="case-bouton' . ((int)$c['fait'] ? ' fait' : '') . '" aria-pressed="' . ((int)$c['fait'] ? 'true' : 'false') . '">' . e($c['texte']) . '</button>', 'form-ligne') . '</li>';
+        }
+        $h .= '</ul>';
+    }
+    if ($n > 1) $h .= '<p><a href="/plan/methode?m=C&amp;cible=0&amp;date=' . e($d) . '">Voir l\'aperçu : baisser jusqu\'à 0 à cette date</a></p>';
+    return $h;
+}
+
 if ($chemin === '/plan') redirect('/parcours');
 if ($chemin === '/plus/aide') redirect('/parcours#aide');
 
@@ -395,7 +435,7 @@ if ($chemin === '/parcours') {
     $h .= '</ul></section>';
 
     // Quand je serai prêt à arrêter (R21 s'y ajoute). R22 : étapes santé visibles en tout temps, repliées.
-    $h .= '<section class="bloc" id="arret"><h2>Quand je serai prêt à arrêter</h2>' . bloc_etapes_sante() . '</section>';
+    $h .= '<section class="bloc" id="arret"><h2>Quand je serai prêt à arrêter</h2>' . bloc_arret() . bloc_etapes_sante() . '</section>';
 
     $p = pause_en_cours();
     $h .= '<section class="bloc"><h2>Pause</h2>';

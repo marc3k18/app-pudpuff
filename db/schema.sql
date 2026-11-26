@@ -294,3 +294,11 @@ CREATE TABLE IF NOT EXISTS fiches_info (
     ordre SMALLINT NOT NULL DEFAULT 0,
     actif TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Cases de préparation à l'arrêt (R21), modifiables dans l'Administration.
+CREATE TABLE IF NOT EXISTS preparation_arret (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    texte VARCHAR(200) NOT NULL,
+    fait TINYINT(1) NOT NULL DEFAULT 0,
+    ordre SMALLINT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

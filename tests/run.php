@@ -585,6 +585,10 @@ if (!$racine) {
             verifie('« ' . $x['titre'] . ' » : 800 caractères au plus', mb_strlen((string)$x['texte']) <= 800);
         }
         verifie('fiche du coût : aucun chiffre de couverture', !preg_match('~\\d~u', (string)$fi[4]['texte']));
+        q('UPDATE preparation_arret SET fait = 1');
+        remise_a_zero();
+        egal('remise à zéro : fiches et cases gardées, cases décochées', [5, 4, 0], [(int)q('SELECT COUNT(*) FROM fiches_info')->fetchColumn(), (int)q('SELECT COUNT(*) FROM preparation_arret')->fetchColumn(), (int)q('SELECT SUM(fait) FROM preparation_arret')->fetchColumn()]);
+        egal('preparation_arret dans l\'export, pas dans TABLES_DONNEES', [true, false], [in_array('preparation_arret', TABLES_EXPORT, true), in_array('preparation_arret', TABLES_DONNEES, true)]);
         egal('fiches_info dans l\'export, pas dans la remise à zéro', [true, false], [in_array('fiches_info', TABLES_EXPORT, true), in_array('fiches_info', TABLES_DONNEES, true)]);
 
         /* ---------- fin des scénarios 1.1 ---------- */

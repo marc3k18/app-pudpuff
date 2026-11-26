@@ -253,3 +253,27 @@ $pc = array_values(array_filter($e['declencheurs'], fn($d) => (int)$d['id'] === 
 egal('le plan est dans l\'état du jour (donc hors ligne aussi)', 'je sors marcher 5 minutes d\'abord', $pc['plan'] ?? null);
 $pv = array_values(array_filter($e['declencheurs'], fn($d) => $d['nom'] === 'Stress'))[0] ?? [];
 egal('un plan vide reste vide', '', $pv['plan'] ?? null);
+
+/* ---------- R21 : date d'arrêt ---------- */
+section('R21');
+exec('mariadb pudpuff_test < ' . escapeshellarg($racine . '/db/migrations/009_preparation_arret.sql') . ' 2>&1', $o21, $rc21);
+egal('migration 009 rejouable', 0, $rc21);
+[, , $h] = get('/parcours');
+contient('sans date : section repliée', '<summary>Choisir une date d\'arrêt</summary>', $h);
+absent('sans date : rien d\'autre', 'Voir l&#039;aperçu', $h);
+post('/parcours/date-arret', ['date' => '2027-01-15']);
+[, , $h] = get('/parcours');
+contient('avec une date : le décompte', 'dans 36 jours', $h);
+contient('les 4 cases de préparation', 'Passer voir le pharmacien', $h);
+contient('lien vers la méthode C, cible 0 et date', '/plan/methode?m=C&amp;cible=0&amp;date=2027-01-15', $h);
+[, , $hc] = get('/plan/methode?m=C&cible=0&date=2027-01-15');
+contient('méthode C préremplie : la date', 'value="2027-01-15"', $hc);
+contient('méthode C préremplie : la cible 0', 'name="cible" type="number" value="0"', $hc);
+$p1 = (int)val('SELECT id FROM preparation_arret ORDER BY ordre LIMIT 1');
+post('/parcours/preparation', ['id' => $p1]);
+egal('case cochée', 1, (int)val('SELECT fait FROM preparation_arret WHERE id = ?', [$p1]));
+absent('la date n\'apparaît nulle part ailleurs (accueil)', '2027', preg_replace('~data-etat="[^"]*"~', '', get('/')[2]));
+post('/parcours/date-arret', ['action' => 'effacer']);
+egal('effacée en un geste', '', (string)val("SELECT valeur FROM reglages WHERE cle = 'date_arret'"));
+post('/parcours/date-arret', ['date' => '2020-01-01']);
+egal('date passée refusée', '', (string)val("SELECT valeur FROM reglages WHERE cle = 'date_arret'"));

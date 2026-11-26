@@ -818,6 +818,8 @@ function remise_a_zero(): void
         q('DELETE FROM methodes_historique WHERE id NOT IN (SELECT id FROM (SELECT id FROM methodes_historique ORDER BY effet DESC, id DESC LIMIT 1) x)');
         q("UPDATE methodes_historique SET effet = '2000-01-01'");
         reglage_set('date_depart', '');
+        // Les cases de préparation restent (comme les phrases), décochées (document 11)
+        q('UPDATE preparation_arret SET fait = 0');
     });
 }
-const TABLES_EXPORT = ['reglages', 'fuseaux', 'prix_cartouche', 'methodes_historique', 'plan_jours', 'pauses', 'ecarts', 'declencheurs', 'moments', 'cigarettes', 'envies', 'horaire_jour', 'formats_achat', 'achats', 'ajustements_stock', 'periodes_cartouche', 'phrases', 'trucs', 'badges', 'badges_obtenus', 'etapes_sante', 'ressources', 'objectif_epargne', 'notifications_envois', 'fiches_info'];
+const TABLES_EXPORT = ['reglages', 'fuseaux', 'prix_cartouche', 'methodes_historique', 'plan_jours', 'pauses', 'ecarts', 'declencheurs', 'moments', 'cigarettes', 'envies', 'horaire_jour', 'formats_achat', 'achats', 'ajustements_stock', 'periodes_cartouche', 'phrases', 'trucs', 'badges', 'badges_obtenus', 'etapes_sante', 'ressources', 'objectif_epargne', 'notifications_envois', 'fiches_info', 'preparation_arret'];

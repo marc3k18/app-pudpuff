@@ -18,6 +18,7 @@ INSERT IGNORE INTO reglages (cle, valeur) VALUES
  ('minuteur_min', '5'),
  ('fenetre_moyenne', '7'),
  ('semaine_debut', '1'),
+ ('date_arret', ''),
  ('fenetre_graphique', '30'),
  ('double_tap_s', '3'),
  ('h_duree', '14'),
@@ -113,3 +114,11 @@ SELECT * FROM (
   'Certains produits qui peuvent aider à cesser de fumer sont couverts par le régime public d''assurance médicaments du Québec. Si t''as une assurance privée ou collective, vérifie avec ton assureur ce qu''elle couvre. Ton pharmacien peut t''aider à t''y retrouver. Parles-en à ton pharmacien ou à ton médecin.',
   'Gouvernement du Québec', 'https://www.quebec.ca/sante/conseils-et-prevention/saines-habitudes-de-vie/mode-de-vie-sans-tabac/avantages-de-l-abandon-du-tabagisme-pour-la-sante', 5, 0
 ) f WHERE NOT EXISTS (SELECT 1 FROM fiches_info);
+
+-- Cases de préparation à l'arrêt (R21)
+INSERT INTO preparation_arret (texte, ordre)
+SELECT * FROM (SELECT 'Prévenir quelqu''un de confiance' AS t, 1 AS o UNION ALL
+               SELECT 'Appeler la ligne J''ARRÊTE', 2 UNION ALL
+               SELECT 'Passer voir le pharmacien', 3 UNION ALL
+               SELECT 'Choisir quoi faire à la place des 3 cigarettes les plus dures', 4) p
+WHERE NOT EXISTS (SELECT 1 FROM preparation_arret);
