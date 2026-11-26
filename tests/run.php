@@ -401,6 +401,23 @@ if (!$racine) {
         annuler_cigarette(q("SELECT uuid FROM cigarettes WHERE jour = '2026-11-10' AND supprimee = 0 ORDER BY ts DESC LIMIT 1")->fetchColumn());
         egal('annulation tardive : un écart déjà décidé reste', 1, (int)q("SELECT COUNT(*) FROM ecarts WHERE jour = '2026-11-10'")->fetchColumn());
 
+        section('R09 cartouche antidatée');
+        $refaire();
+        $a('2026-11-25 09:00');
+        demarrer_suivi('2026-11-01');
+        assurer_plan();
+        noter_achat(3, 1, 12000, '2026-11-20');
+        noter_achat(3, 1, 12000, '2026-11-05');
+        $p20 = q("SELECT ferme_le FROM periodes_cartouche WHERE jour1 = '2026-11-20'")->fetch();
+        $p05 = q("SELECT ferme_le FROM periodes_cartouche WHERE jour1 = '2026-11-05'")->fetch();
+        egal('période du 20 nov. reste ouverte', null, $p20['ferme_le']);
+        egal('période du 5 nov. fermée au 20 nov.', '2026-11-20', $p05['ferme_le']);
+        egal('durée de 15 jours', 15, jours_entre('2026-11-05', (string)$p05['ferme_le']));
+        egal('période en cours : celle du 20 nov.', '2026-11-20', (string)periode_pour('2026-11-25')['jour1']);
+        noter_achat(3, 1, 12000, '2026-11-25');
+        egal('nouvelle cartouche le même jour que la plus récente : ferme celle du 20', '2026-11-25', (string)q("SELECT ferme_le FROM periodes_cartouche WHERE jour1 = '2026-11-20'")->fetchColumn());
+        egal('aucune durée négative', 0, (int)q('SELECT COUNT(*) FROM periodes_cartouche WHERE ferme_le < jour1')->fetchColumn());
+
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;
         unset($GLOBALS['PUDPUFF_NOW']);

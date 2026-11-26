@@ -170,12 +170,17 @@ function decompte_courant(): ?array
     return $d + ['jour1' => (string)$per['jour1'], 'budget' => (int)$per['budget'], 'periode_id' => (int)$per['id']];
 }
 
-/** Ouvre une période (achat d'un format qui ouvre un décompte, ou saisie manuelle). Ferme la précédente. */
+/**
+ * Ouvre une période (achat d'un format qui ouvre un décompte, ou saisie manuelle).
+ * Ferme seulement les périodes ouvertes qui commencent avant ou le même jour (R09). S'il existe déjà une période
+ * plus récente (achat antidaté), la nouvelle est fermée tout de suite à la date de cette période.
+ */
 function ouvrir_periode(?int $achatId, string $jour1, int $budget, int $duree): int
 {
-    q('UPDATE periodes_cartouche SET ferme_le = ? WHERE ferme_le IS NULL', [$jour1]);
-    q('INSERT INTO periodes_cartouche (achat_id, jour1, budget, duree, date_cible) VALUES (?, ?, ?, ?, ?)',
-        [$achatId, $jour1, $budget, $duree, jour_ajoute($jour1, $duree)]);
+    q('UPDATE periodes_cartouche SET ferme_le = ? WHERE ferme_le IS NULL AND jour1 <= ?', [$jour1, $jour1]);
+    $suivante = q('SELECT MIN(jour1) FROM periodes_cartouche WHERE jour1 > ?', [$jour1])->fetchColumn();
+    q('INSERT INTO periodes_cartouche (achat_id, jour1, budget, duree, date_cible, ferme_le) VALUES (?, ?, ?, ?, ?, ?)',
+        [$achatId, $jour1, $budget, $duree, jour_ajoute($jour1, $duree), $suivante ? (string)$suivante : null]);
     return (int)db()->lastInsertId();
 }
 
