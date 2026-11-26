@@ -2,9 +2,26 @@
 declare(strict_types=1);
 // Journal des changements de Pu d'Puff!. La première entrée donne APP_VERSION; le CACHE de public/sw.js doit contenir pudpuff-v suivi de cette version.
 
-const APP_VERSION = '1.0.1';
+const APP_VERSION = '1.1.0';
 
 const CHANGEMENTS = [
+    ['1.1.0', '2026-11-26', [
+        'Nouvelle barre du bas : Aujourd\'hui, Suivi, Argent, Parcours et Plus.',
+        'Accueil : ta semaine et ta cartouche en petites jauges, l\'argent du jour et de la semaine, et la liste de tes cigarettes du jour.',
+        'Une cigarette notée par erreur se retire, et se rétablit d\'un tap.',
+        'Le déclencheur se choisit avec des petits boutons sous le compteur, sans fenêtre qui bloque.',
+        'Suivi : ta semaine, tes semaines d\'avant, tes tendances sur 30, 90 et 365 jours, et tes bons coups.',
+        'Argent : ce que tu as dépensé et ton économie, par semaine et par cartouche, avec les courbes.',
+        'Parcours : ton objectif, tes plans « quand, alors », les aides pour arrêter, du monde pour t\'aider, et ta préparation à l\'arrêt.',
+        'Messages tirés de tes vrais chiffres, jamais pour te faire sentir coupable.',
+        'Nouvelles étapes, et une carte quand tu en gagnes une.',
+        'Dépassement en ambre hachuré au lieu du rouge.',
+        'Thème au choix (automatique, sombre ou clair) et police plus légère.',
+        'Notifications discrètes, sans chiffre sur l\'écran verrouillé, si tu veux.',
+        'La déconnexion efface les données gardées sur le téléphone.',
+        'Raccourci « J\'en ai fumé une » sur l\'icône de l\'appli.',
+        'Plein de petites corrections de calcul et de sécurité.',
+    ]],
     ['1.0.1', '2026-11-25', [
         'Nom d\'utilisateur à la connexion par mot de passe, modifiable dans Sécurité.',
     ]],

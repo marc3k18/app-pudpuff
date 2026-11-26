@@ -259,7 +259,7 @@ document.addEventListener('click', (ev) => {
     cpt.classList.toggle('trop', fum > perm);
     cpt.classList.toggle('pile', fum === perm && perm > 0);
     $('#j-sous').textContent = perm === 0 && fum === 0 ? 'objectif à zéro aujourd\'hui' : (fum > perm ? plur(fum - perm, 'de plus que l\'objectif', 'de plus que l\'objectif') : plur(Math.max(0, perm - fum), 'encore permise', 'encore permises'));
-    // Rangée : blanches = encore permises, grises = fumées, rouges = dépassement
+    // Rangée : blanches = encore permises, grises = fumées, ambre hachuré = dépassement (R29)
     const r = $('#j-rangee');
     let h = '';
     const tot = Math.max(fum, perm);

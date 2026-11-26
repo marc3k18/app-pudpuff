@@ -1,6 +1,6 @@
 # Pu d'Puff!
 
-L'appli de Marc pour diminuer, puis arrêter la cigarette : compteur du jour, rangée de cigarettes, envies et minuteur, méthodes de réduction, décompte de cartouche, argent sauvé, progrès et notifications.
+L'appli de Marc pour diminuer, puis arrêter la cigarette : compteur du jour, rangée de cigarettes, envies et minuteur, méthodes de réduction, décompte de cartouche, semaine, argent (dépensé et économie), suivi, parcours vers l'arrêt et notifications. Version 1.1.0 (plan PU_DPUFF_CORRECTION_PLAN.md).
 PWA pour Android, un seul usager, utilisable hors ligne. PHP sans framework, aucune librairie, aucune compilation. Plan de référence : PU_DPUFF_PLAN.md (projet « Infrastructure Maison »).
 Fiche du serveur : /opt/kaifi/projets/pudpuff.md.
 
@@ -14,7 +14,7 @@ Fiche du serveur : /opt/kaifi/projets/pudpuff.md.
 | `src/bootstrap.php` | Secrets, base (`q()`, requêtes préparées), réglages, session, vérification de l'origine, tentatives |
 | `src/vues.php` | Gabarit (`page()`), icônes, composants, graphiques SVG. CSP stricte, aucun script ni style en ligne |
 | `src/routes/jour.php` | Écran principal, état du jour (`/api/etat`), file d'événements hors ligne (`/api/evenements`), jour 1, écart, bilan zéro |
-| `src/routes/progres.php`, `achats.php`, `plan.php`, `plus.php`, `admin.php` | Les autres écrans et l'Administration |
+| `src/routes/suivi.php`, `argent.php`, `plan.php` (Parcours), `plus.php`, `admin.php` | Les autres onglets et l'Administration. Les anciennes adresses `/progres`, `/achats` et `/plan` redirigent (302) |
 | `src/webauthn.php`, `src/push.php` | Clés d'accès et Web Push : copies adaptées de Tchin |
 | `src/images.php` | Logo et icônes avec GD |
 | `bin/cron.php` | Cron à la minute : ligne du jour, rattrapage, notifications |
@@ -22,17 +22,20 @@ Fiche du serveur : /opt/kaifi/projets/pudpuff.md.
 | `bin/icones.php` | Refaire les icônes à partir d'un logo |
 | `bin/verifier.sh` | Vérification avant publication (doit finir par « Tout est beau. ») |
 | `tests/run.php` | Essais des chiffres (plan 11.8), dont des scénarios complets sur une base jetable |
+| `tests/e2e.php`, `tests/e2e/` | Essais de bout en bout : vraies requêtes HTTP sur le serveur intégré de PHP (port 8099) et la base jetable pudpuff_test, jamais la vraie base. Root seulement, lancés par bin/verifier.sh |
 | `public/app.js`, `public/app.css`, `public/sw.js` | Interface, file IndexedDB, service worker |
 | `db/schema.sql`, `db/depart.sql`, `db/migrations/` | Schéma, valeurs de départ, migrations (en root) |
 | `deploy/` | Copies de la configuration du serveur (sans secret) |
-| `docs/skills.md` | Preuve de lecture des skills et règles appliquées |
+| `docs/skills.md`, `docs/skills-1.1.md` | Preuve de lecture des skills et règles appliquées (1.0 et 1.1) |
+| `docs/semgrep.md` | Analyses semgrep et leur tri |
+| `docs/police-OFL.txt` | Licence de la police Bricolage Grotesque (servie en WOFF2 réduit aux caractères latins) |
 
 ## Publier un changement
 
 1. Éditer dans /var/www/pudpuff (en root); fichiers root:pudpuff en 640, dossiers en 750; storage reste à pudpuff.
 2. Si app.js ou app.css change : monter `VERSION_JS` ou `VERSION_CSS` dans src/vues.php et le même numéro dans `STATIC` de public/sw.js.
 3. Nouvelle version en tête de src/changelog.php (`APP_VERSION`); le `CACHE` de public/sw.js doit contenir `pudpuff-v` suivi de cette version.
-4. `bash bin/verifier.sh` en root.
+4. `bash bin/verifier.sh` en root (node --check sur le JavaScript, essais des chiffres, essais de bout en bout).
 5. Un commit git par changement.
 6. Textes : français québécois, tutoiement, jamais de tiret long ni de tiret moyen, jamais culpabilisant.
 
@@ -40,4 +43,6 @@ Fiche du serveur : /opt/kaifi/projets/pudpuff.md.
 
 - Les chiffres vivent dans `src/calc.php` et sont testés avant l'interface. Tous les nombres métier sont dans la table `reglages` (Administration).
 - Une journée terminée est figée (`plan_jours`) : un changement de réglage ne réécrit jamais le passé, sauf un achat à date passée (avec confirmation) et le recalcul du jour en cours sous la méthode H.
+- Messages : tirés des vrais chiffres (`messages_candidats()` dans calc.php), jamais de comparaison défavorable; l'objectif ne baisse jamais sans un choix de Marc.
+- Dépassement en ambre hachuré; le rouge reste pour la barre oblique du compteur et les suppressions. Contrastes vérifiés par calcul (4,5 pour 1 au moins pour le texte).
 - Hors ligne : chaque événement a un identifiant créé sur le téléphone; un renvoi ne crée jamais de doublon. Protection contre les requêtes forgées par l'origine et le cookie SameSite=Strict, sans jeton qui périme.
