@@ -374,21 +374,23 @@ function refiger_couts(string $depuis): int
 /** Note un achat. Retourne l'id. Ouvre une période si le format ouvre un décompte. */
 function noter_achat(int $formatId, int $quantite, int $prixTotal, string $jour): int
 {
-    $f = q('SELECT id, nom, nb_cigs, prix_cents, ouvre_decompte FROM formats_achat WHERE id = ?', [$formatId])->fetch();
-    if (!$f) throw new RuntimeException('Format inconnu.');
-    $q = max(1, min(50, $quantite));
-    $nb = (int)$f['nb_cigs'] * $q;
-    q('INSERT INTO achats (jour, format_id, nom_format, quantite, prix_total_cents, nb_cigs) VALUES (?, ?, ?, ?, ?, ?)', [$jour, $f['id'], $f['nom'], $q, $prixTotal, $nb]);
-    $id = (int)db()->lastInsertId();
-    // Prix habituel : un prix vide est demandé au premier achat, puis proposé ensuite (prix d'une unité)
-    if ($f['prix_cents'] === null) q('UPDATE formats_achat SET prix_cents = ? WHERE id = ?', [intdiv($prixTotal, $q), $f['id']]);
-    if ((int)$f['ouvre_decompte']) {
-        $p = nouvelle_periode((int)$f['nb_cigs'], $q, prendre_duree_cartouche());
-        ouvrir_periode($id, $jour, $p['budget'], $p['duree']);
-    }
-    if ($jour < aujourdhui()) refiger_couts($jour);
-    apres_changement_periode();
-    return $id;
+    return transaction(function () use ($formatId, $quantite, $prixTotal, $jour): int {
+        $f = q('SELECT id, nom, nb_cigs, prix_cents, ouvre_decompte FROM formats_achat WHERE id = ?', [$formatId])->fetch();
+        if (!$f) throw new RuntimeException('Format inconnu.');
+        $q = max(1, min(50, $quantite));
+        $nb = (int)$f['nb_cigs'] * $q;
+        q('INSERT INTO achats (jour, format_id, nom_format, quantite, prix_total_cents, nb_cigs) VALUES (?, ?, ?, ?, ?, ?)', [$jour, $f['id'], $f['nom'], $q, $prixTotal, $nb]);
+        $id = (int)db()->lastInsertId();
+        // Prix habituel : un prix vide est demandé au premier achat, puis proposé ensuite (prix d'une unité)
+        if ($f['prix_cents'] === null) q('UPDATE formats_achat SET prix_cents = ? WHERE id = ?', [intdiv($prixTotal, $q), $f['id']]);
+        if ((int)$f['ouvre_decompte']) {
+            $p = nouvelle_periode((int)$f['nb_cigs'], $q, prendre_duree_cartouche());
+            ouvrir_periode($id, $jour, $p['budget'], $p['duree']);
+        }
+        if ($jour < aujourdhui()) refiger_couts($jour);
+        apres_changement_periode();
+        return $id;
+    });
 }
 
 /** Stock estimé (plan 6.3). */
@@ -489,17 +491,19 @@ function finir_envie(string $uuid, string $resultat): bool
 /** Ajoute n cigarettes à une journée passée (heure : midi local, ou l'heure donnée). Le permis de la journée ne change pas. */
 function corriger_ajouter(string $jour, int $n, ?int $minute = null): int
 {
-    $f = fuseau_du_jour($jour, fuseaux_hist());
-    $m = $minute ?? 720;
-    if ($m < (int)$f['coupure']) $m += 1440;
-    $ts = instant_local($jour, $m, (string)$f['tz']);
-    $ok = 0;
-    for ($i = 0; $i < max(0, min(60, $n)); $i++) {
-        q('INSERT INTO cigarettes (uuid, ts, jour, apres_coup) VALUES (?, ?, ?, 1)', [uuid_v4(), dt_utc($ts + $i), $jour]);
-        $ok++;
-    }
-    apres_correction($jour);
-    return $ok;
+    return transaction(function () use ($jour, $n, $minute): int {
+        $f = fuseau_du_jour($jour, fuseaux_hist());
+        $m = $minute ?? 720;
+        if ($m < (int)$f['coupure']) $m += 1440;
+        $ts = instant_local($jour, $m, (string)$f['tz']);
+        $ok = 0;
+        for ($i = 0; $i < max(0, min(60, $n)); $i++) {
+            q('INSERT INTO cigarettes (uuid, ts, jour, apres_coup) VALUES (?, ?, ?, 1)', [uuid_v4(), dt_utc($ts + $i), $jour]);
+            $ok++;
+        }
+        apres_correction($jour);
+        return $ok;
+    });
 }
 
 function corriger_retirer(int $id): bool
@@ -547,13 +551,15 @@ function uuid_v4(): string
 /** Active une méthode : effet au prochain jour logique (plan 3.5). La journée en cours garde son permis. */
 function activer_methode(string $methode, array $params, bool $horaire, ?string $effet = null): int
 {
-    if (!in_array($methode, METHODES, true)) throw new RuntimeException('Méthode inconnue.');
-    if (in_array($methode, ['D', 'F'], true)) $horaire = false;
-    $effet ??= jour_ajoute(aujourdhui(), 1);
-    // Une seule activation prévue à la fois : on remplace celle de demain si elle existe
-    q('DELETE FROM methodes_historique WHERE effet = ? AND effet > ?', [$effet, aujourdhui()]);
-    q('INSERT INTO methodes_historique (effet, methode, params, horaire) VALUES (?, ?, ?, ?)', [$effet, $methode, json_encode($params), $horaire ? 1 : 0]);
-    return (int)db()->lastInsertId();
+    return transaction(function () use ($methode, $params, $horaire, $effet): int {
+        if (!in_array($methode, METHODES, true)) throw new RuntimeException('Méthode inconnue.');
+        if (in_array($methode, ['D', 'F'], true)) $horaire = false;
+        $effet ??= jour_ajoute(aujourdhui(), 1);
+        // Une seule activation prévue à la fois : on remplace celle de demain si elle existe
+        q('DELETE FROM methodes_historique WHERE effet = ? AND effet > ?', [$effet, aujourdhui()]);
+        q('INSERT INTO methodes_historique (effet, methode, params, horaire) VALUES (?, ?, ?, ?)', [$effet, $methode, json_encode($params), $horaire ? 1 : 0]);
+        return (int)db()->lastInsertId();
+    });
 }
 
 /** Pause : effet au prochain jour logique, pour N jours ou jusqu'à ce qu'il reprenne. */
@@ -651,21 +657,25 @@ const TABLES_DONNEES = ['cigarettes', 'envies', 'achats', 'ajustements_stock', '
  */
 function demarrer_suivi(string $jour): void
 {
-    reglage_set('date_depart', $jour);
-    $der = q('SELECT id, effet, methode, params, horaire FROM methodes_historique ORDER BY effet DESC, id DESC LIMIT 1')->fetch();
-    if (!$der) {
-        $max = arrondi_div(reglage_int('nb_cartouche'), max(1, reglage_int('h_duree')));
-        q('INSERT INTO methodes_historique (effet, methode, params, horaire) VALUES (?, ?, ?, 0)', [$jour, '0', json_encode(['max' => $max])]);
-    } elseif ((string)$der['effet'] > $jour) {
-        q('INSERT INTO methodes_historique (effet, methode, params, horaire) VALUES (?, ?, ?, ?)', [$jour, $der['methode'], $der['params'], $der['horaire']]);
-    }
+    transaction(function () use ($jour): void {
+        reglage_set('date_depart', $jour);
+        $der = q('SELECT id, effet, methode, params, horaire FROM methodes_historique ORDER BY effet DESC, id DESC LIMIT 1')->fetch();
+        if (!$der) {
+            $max = arrondi_div(reglage_int('nb_cartouche'), max(1, reglage_int('h_duree')));
+            q('INSERT INTO methodes_historique (effet, methode, params, horaire) VALUES (?, ?, ?, 0)', [$jour, '0', json_encode(['max' => $max])]);
+        } elseif ((string)$der['effet'] > $jour) {
+            q('INSERT INTO methodes_historique (effet, methode, params, horaire) VALUES (?, ?, ?, ?)', [$jour, $der['methode'], $der['params'], $der['horaire']]);
+        }
+    });
 }
 
 function remise_a_zero(): void
 {
-    foreach (TABLES_DONNEES as $t) db()->exec('DELETE FROM ' . $t);
-    q('DELETE FROM methodes_historique WHERE id NOT IN (SELECT id FROM (SELECT id FROM methodes_historique ORDER BY effet DESC, id DESC LIMIT 1) x)');
-    q("UPDATE methodes_historique SET effet = '2000-01-01'");
-    reglage_set('date_depart', '');
+    transaction(function (): void {
+        foreach (TABLES_DONNEES as $t) db()->exec('DELETE FROM ' . $t);
+        q('DELETE FROM methodes_historique WHERE id NOT IN (SELECT id FROM (SELECT id FROM methodes_historique ORDER BY effet DESC, id DESC LIMIT 1) x)');
+        q("UPDATE methodes_historique SET effet = '2000-01-01'");
+        reglage_set('date_depart', '');
+    });
 }
 const TABLES_EXPORT = ['reglages', 'fuseaux', 'prix_cartouche', 'methodes_historique', 'plan_jours', 'pauses', 'ecarts', 'declencheurs', 'moments', 'cigarettes', 'envies', 'horaire_jour', 'formats_achat', 'achats', 'ajustements_stock', 'periodes_cartouche', 'phrases', 'trucs', 'badges', 'badges_obtenus', 'etapes_sante', 'ressources', 'objectif_epargne', 'notifications_envois'];

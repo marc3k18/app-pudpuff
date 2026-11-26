@@ -361,6 +361,30 @@ if (!$racine) {
         activer_methode('C', ['d0' => $perm('2026-11-07'), 'cible' => 10, 't' => $t], false);
         $a('2026-11-08 09:00'); assurer_plan();
         egal('C activée le lendemain, sans remontée', true, $perm('2026-11-08') <= $perm('2026-11-07'));
+        /* ======================= Version 1.1 : scénarios sur base ======================= */
+        $refaire();
+        section('R10 transactions');
+        $a('2026-11-10 09:00');
+        demarrer_suivi('2026-11-10');
+        assurer_plan();
+        // Panne réelle au milieu de noter_achat() : la durée de cartouche dépasse la colonne (SMALLINT), l'achat est déjà inséré
+        q("UPDATE reglages SET valeur = '70000' WHERE cle = 'h_duree'");
+        reglages_oublier();
+        $panne = false;
+        try { noter_achat(3, 1, 12000, '2026-11-10'); } catch (Throwable $ex) { $panne = str_contains($ex->getMessage(), "duree"); }
+        egal('noter_achat en panne : exception relancée', true, $panne);
+        egal('noter_achat en panne : aucune ligne restée dans achats', 0, (int)q('SELECT COUNT(*) FROM achats')->fetchColumn());
+        egal('noter_achat en panne : aucune période ouverte', 0, (int)q('SELECT COUNT(*) FROM periodes_cartouche')->fetchColumn());
+        egal('noter_achat en panne : plus de transaction ouverte', false, db()->inTransaction());
+        q("UPDATE reglages SET valeur = '14' WHERE cle = 'h_duree'");
+        reglages_oublier();
+        egal('noter_achat ensuite : achat et période', [1, 1], [(int)noter_achat(3, 1, 12000, '2026-11-10') > 0 ? 1 : 0, (int)q('SELECT COUNT(*) FROM periodes_cartouche')->fetchColumn()]);
+        $r = transaction(fn() => transaction(fn() => 7));
+        egal('transaction imbriquée : la valeur revient', 7, $r);
+        try { transaction(function (): void { q("INSERT INTO ajustements_stock (jour, delta) VALUES ('2026-11-10', 5)"); throw new RuntimeException('x'); }); } catch (RuntimeException $ex) {}
+        egal('transaction annulée : rien d\'écrit', 0, (int)q('SELECT COUNT(*) FROM ajustements_stock')->fetchColumn());
+
+        /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;
         unset($GLOBALS['PUDPUFF_NOW']);
     } catch (Throwable $ex) {

@@ -133,9 +133,11 @@ if ($post && $chemin === '/admin/periode') {
     $j1 = (string)($_POST['jour1'] ?? '');
     $reste = $_POST['reste'] ?? '';
     if ($per && date_valide($j1) && $j1 <= aujourdhui() && is_numeric($reste) && (int)$reste >= 0) {
-        $budget = (int)$reste + fumees_entre($j1, aujourdhui());
-        q('UPDATE periodes_cartouche SET jour1 = ?, budget = ?, date_cible = DATE_ADD(?, INTERVAL duree DAY) WHERE id = ?', [$j1, $budget, $j1, $per['id']]);
-        apres_changement_periode();
+        transaction(function () use ($j1, $reste, $per): void {
+            $budget = (int)$reste + fumees_entre($j1, aujourdhui());
+            q('UPDATE periodes_cartouche SET jour1 = ?, budget = ?, date_cible = DATE_ADD(?, INTERVAL duree DAY) WHERE id = ?', [$j1, $budget, $j1, $per['id']]);
+            apres_changement_periode();
+        });
         flash('Période corrigée.');
     } else flash('Valeurs invalides.');
     redirect('/admin#g-plan');

@@ -72,6 +72,28 @@ function db(): PDO
     return $p;
 }
 
+/**
+ * Transaction autour d'une opération en plusieurs écritures (R10). Déjà dans une transaction : $f est appelée telle quelle.
+ * En cas d'exception : retour arrière, caches de réglages et de fuseaux oubliés (ils ont pu changer pendant $f), puis l'exception repart.
+ */
+function transaction(callable $f): mixed
+{
+    $pdo = db();
+    if ($pdo->inTransaction()) return $f();
+    $pdo->beginTransaction();
+    try {
+        $r = $f();
+        $pdo->commit();
+        return $r;
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        reglages_oublier();
+        // fuseaux_oublier() est dans donnees.php, que bin/lien-acces.php ne charge pas
+        if (function_exists('fuseaux_oublier')) fuseaux_oublier();
+        throw $ex;
+    }
+}
+
 /** Requête préparée. Toutes les requêtes passent par ici. */
 function q(string $sql, array $args = []): PDOStatement
 {
