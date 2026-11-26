@@ -384,6 +384,23 @@ if (!$racine) {
         try { transaction(function (): void { q("INSERT INTO ajustements_stock (jour, delta) VALUES ('2026-11-10', 5)"); throw new RuntimeException('x'); }); } catch (RuntimeException $ex) {}
         egal('transaction annulée : rien d\'écrit', 0, (int)q('SELECT COUNT(*) FROM ajustements_stock')->fetchColumn());
 
+        section('R08 événements tardifs');
+        $refaire();
+        $a('2026-11-10 09:00');
+        demarrer_suivi('2026-11-10');
+        $fumer('2026-11-10 10:00', 14);
+        $a('2026-11-11 09:00'); assurer_plan();
+        egal('journée terminée à 14 sur 14 : aucun écart', 0, (int)q('SELECT COUNT(*) FROM ecarts')->fetchColumn());
+        $tard = uuid_v4();
+        noter_cigarette($tard, t('2026-11-10 22:00'));
+        egal('cigarette tardive par la file : écart noté pour ce jour', 1, (int)q("SELECT COUNT(*) FROM ecarts WHERE jour = '2026-11-10'")->fetchColumn());
+        annuler_cigarette($tard);
+        egal('annulation tardive : l\'écart sans décision est retiré', 0, (int)q("SELECT COUNT(*) FROM ecarts WHERE jour = '2026-11-10'")->fetchColumn());
+        noter_cigarette(uuid_v4(), t('2026-11-10 22:30'));
+        decider_ecart('2026-11-10', 'continuer');
+        annuler_cigarette(q("SELECT uuid FROM cigarettes WHERE jour = '2026-11-10' AND supprimee = 0 ORDER BY ts DESC LIMIT 1")->fetchColumn());
+        egal('annulation tardive : un écart déjà décidé reste', 1, (int)q("SELECT COUNT(*) FROM ecarts WHERE jour = '2026-11-10'")->fetchColumn());
+
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;
         unset($GLOBALS['PUDPUFF_NOW']);

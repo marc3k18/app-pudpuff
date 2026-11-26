@@ -427,7 +427,8 @@ function noter_cigarette(string $uuid, int $tsTel, ?int $declencheur = null, ?in
     $s = q('INSERT IGNORE INTO cigarettes (uuid, ts, jour, declencheur_id, moment_id, avant_temps, hors_plan, apres_coup) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         [$uuid, dt_utc($ts), $jour, $declencheur, $moment, $avant, $hors, $apresCoup ? 1 : 0]);
     $nouveau = $s->rowCount() === 1;
-    if ($nouveau && $jour < $auj) apres_changement_periode();
+    // Cigarette tardive dans une journée terminée : traitée comme une correction (écart et étapes revus, R08)
+    if ($nouveau && $jour < $auj) apres_correction($jour);
     return ['ok' => true, 'nouveau' => $nouveau, 'jour' => $jour, 'avant_temps' => (bool)$avant, 'hors_plan' => (bool)$hors];
 }
 
@@ -463,13 +464,21 @@ function preciser_cigarette(string $uuid, ?int $declencheur, ?int $moment): bool
 function annuler_cigarette(?string $uuid): bool
 {
     if ($uuid !== null && $uuid !== '') {
-        $r = q('UPDATE cigarettes SET supprimee = 1 WHERE uuid = ? AND supprimee = 0', [$uuid])->rowCount();
+        $c = q('SELECT id, jour FROM cigarettes WHERE uuid = ? AND supprimee = 0', [$uuid])->fetch();
     } else {
-        $id = q('SELECT id FROM cigarettes WHERE jour = ? AND supprimee = 0 ORDER BY ts DESC, id DESC LIMIT 1', [aujourdhui()])->fetchColumn();
-        $r = $id ? q('UPDATE cigarettes SET supprimee = 1 WHERE id = ?', [$id])->rowCount() : 0;
+        $c = q('SELECT id, jour FROM cigarettes WHERE jour = ? AND supprimee = 0 ORDER BY ts DESC, id DESC LIMIT 1', [aujourdhui()])->fetch();
     }
-    if ($r) apres_changement_periode();
+    if (!$c) return false;
+    $r = q('UPDATE cigarettes SET supprimee = 1 WHERE id = ? AND supprimee = 0', [$c['id']])->rowCount();
+    if ($r) apres_jour_touche((string)$c['jour']);
     return $r > 0;
+}
+
+/** Après un ajout, un retrait ou un rétablissement : une journée passée est revue comme une correction (R08), sinon H recalcule aujourd'hui. */
+function apres_jour_touche(string $jour): void
+{
+    if ($jour < aujourdhui()) apres_correction($jour);
+    else apres_changement_periode();
 }
 
 function noter_envie(string $uuid, int $tsTel, string $origine, string $resultat): bool
