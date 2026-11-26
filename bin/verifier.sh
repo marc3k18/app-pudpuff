@@ -95,6 +95,12 @@ ok "/ redirige vers /connexion"
 c=$(req /api/etat)
 [ "$c" = 401 ] || ko "/api/etat sans connexion répond $c au lieu de 401"
 ok "/api/etat sans connexion : 401"
+# R32 : nouvelles adresses (sans connexion : vers /connexion) et anciennes (/progres, /achats, /plan)
+for u in /suivi /argent /parcours /progres /achats /plan; do
+    c=$(req "$u")
+    [ "$c" = 302 ] || ko "$u répond $c au lieu de 302"
+done
+ok "/suivi, /argent, /parcours et les anciennes adresses répondent"
 attend /manifest.webmanifest 200
 grep -qF "\"name\":\"Pu d'Puff!\"" "$TMP/b" || ko "le manifeste n'a pas le nom Pu d'Puff!"
 ok "manifeste : Pu d'Puff!"

@@ -61,7 +61,8 @@ function page(string $titre, string $corps, string $actif = '', array $opts = []
     $c = compte();
     $nav = '';
     if ($c && empty($opts['sans_nav'])) {
-        $liens = ['/' => ['jour', 'Aujourd\'hui'], '/progres' => ['progres', 'Progrès'], '/achats' => ['achats', 'Achats'], '/plan' => ['plan', 'Plan'], '/plus' => ['plus', 'Plus']];
+        // R32 : 5 sections. Les anciennes adresses (/progres, /achats, /plan) redirigent vers les nouvelles.
+        $liens = ['/' => ['jour', 'Aujourd\'hui'], '/suivi' => ['progres', 'Suivi'], '/argent' => ['achats', 'Argent'], '/parcours' => ['plan', 'Parcours'], '/plus' => ['plus', 'Plus']];
         foreach ($liens as $href => [$ic, $tx]) {
             $on = $actif === $href ? ' aria-current="page"' : '';
             $nav .= '<a href="' . $href . '"' . $on . '>' . icone($ic, 24) . '<span>' . e($tx) . '</span></a>';

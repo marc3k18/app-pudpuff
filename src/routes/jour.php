@@ -140,7 +140,7 @@ if ($chemin === '/premiere') {
     $max = arrondi_div(reglage_int('nb_cartouche'), max(1, reglage_int('h_duree')));
     $corps = '<section class="bloc accueil-connexion">' . logo(140, 'logo-grand') . '<h1>Ton jour 1</h1>'
         . '<p>À partir de quand on compte? Avant cette date, rien n\'entre dans les calculs.</p>'
-        . '<p>Au départ, ton objectif est de ' . pluriel($max, 'cigarette', 'cigarettes') . ' par jour : une cartouche aux ' . reglage_int('h_duree') . ' jours. Tu pourras changer de méthode dans « Plan ».</p>'
+        . '<p>Au départ, ton objectif est de ' . pluriel($max, 'cigarette', 'cigarettes') . ' par jour : une cartouche aux ' . reglage_int('h_duree') . ' jours. Tu pourras changer de méthode dans « Parcours ».</p>'
         . ($erreur ? '<p class="erreur" role="alert">' . e($erreur) . '</p>' : '')
         . form('/premiere', champ('jour', 'Jour 1', aujourdhui(), 'date', ['max' => aujourdhui(), 'required' => true]) . bouton('Commencer', 'btn grand'))
         . '</section>';

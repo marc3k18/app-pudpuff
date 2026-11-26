@@ -8,11 +8,11 @@ if ($chemin === '/plus') {
         ['/plus/corriger', 'annuler', 'Corriger une journée', 'Ajouter ou retirer des cigarettes, changer une heure'],
         ['/admin', 'reglages', 'Administration', 'Tous les réglages et les listes'],
         ['/plus/securite', 'cle', 'Sécurité', 'Clés d\'accès et mot de passe'],
-        ['/plus/changements', 'progres', 'Nouveautés', 'Version ' . APP_VERSION],
     ];
     $h = '<section class="bloc"><h1>Plus</h1><ul class="menu">';
     foreach ($liens as [$href, $ic, $t, $s]) $h .= '<li><a href="' . $href . '">' . icone($ic) . '<span><strong>' . e($t) . '</strong><small>' . e($s) . '</small></span></a></li>';
-    $h .= '</ul>' . form('/deconnexion', '<button type="submit" class="lien">' . icone('sortir', 18) . ' Me déconnecter</button>') . '</section>';
+    $h .= '</ul>' . form('/deconnexion', '<button type="submit" class="lien">' . icone('sortir', 18) . ' Me déconnecter</button>')
+        . '<p class="petit"><a href="/plus/changements">Nouveautés de la version ' . e(APP_VERSION) . '</a></p></section>';
     page('Plus', $h, '/plus');
 }
 

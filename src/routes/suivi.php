@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// Progrès (plan 6.4 et 8) : argent, graphiques, séries, badges, cartouches, étapes santé.
+// Suivi (R32, anciennement Progrès) : régularité, semaine, tendances, bons coups, heures, déclencheurs, envies, journées à zéro, étapes.
 
 /** Vrai si un palier final à 0 est choisi (méthode en vigueur ou prévue, ou réglage). */
 function palier_zero_choisi(): bool
@@ -12,7 +12,10 @@ function palier_zero_choisi(): bool
     return false;
 }
 
-if ($chemin === '/progres') {
+// R32 : ancienne adresse /progres, redirigée (avec la fenêtre du graphique s'il y en a une)
+if ($chemin === '/progres') redirect('/suivi' . (isset($_GET['fenetre']) && ctype_digit((string)$_GET['fenetre']) ? '?fenetre=' . (int)$_GET['fenetre'] : ''));
+
+if ($chemin === '/suivi') {
     $jours = jours_termines();
     $fen = max(1, reglage_int('fenetre_moyenne'));
     $ref = reglage_int('reference');
@@ -20,7 +23,7 @@ if ($chemin === '/progres') {
     $serie = serie($jours);
     $evitees = array_sum(array_map(fn($j) => $j['reference'] - $j['fumees'], $jours));
 
-    $h = '<section class="bloc tete-progres"><h1>Tes progrès</h1>';
+    $h = '<section class="bloc tete-progres"><h1>Ton suivi</h1>';
     if ($jours === []) $h .= '<p class="vide">Les chiffres apparaissent après ta première journée terminée.</p>';
     $h .= '<dl class="chiffres-cles">'
         . '<div><dt>Cigarettes évitées</dt><dd>' . e((string)$evitees) . '</dd><dd class="petit">par rapport à ' . e((string)$ref) . ' par jour</dd></div>'
@@ -54,7 +57,7 @@ if ($chemin === '/progres') {
     $g = (int)($_GET['fenetre'] ?? 0);
     if (!in_array($g, $fenetres, true)) $g = in_array(reglage_int('fenetre_graphique'), $fenetres, true) ? reglage_int('fenetre_graphique') : 30;
     $derniers = array_slice($jours, -$g);
-    $choix = implode('', array_map(fn($f) => '<a href="/progres?fenetre=' . $f . '#tendances"' . ($f === $g ? ' aria-current="true"' : '') . '>' . $f . ' jours</a>', $fenetres));
+    $choix = implode('', array_map(fn($f) => '<a href="/suivi?fenetre=' . $f . '#tendances"' . ($f === $g ? ' aria-current="true"' : '') . '>' . $f . ' jours</a>', $fenetres));
     $h .= '<section class="bloc" id="tendances"><h2>Tendance</h2><nav class="onglets" aria-label="Période du graphique">' . $choix . '</nav>';
     if ($g === 30) {
         $h .= barres(array_column($derniers, 'fumees'), array_column($derniers, 'permises'), 'Fumées et objectif par jour, ' . count($derniers) . ' derniers jours', array_map(fn($j) => date_fr($j['jour']), $derniers), moyenne_mobile(array_column($derniers, 'fumees'), 7))
@@ -136,5 +139,5 @@ if ($chemin === '/progres') {
     }
     $h .= '</ul></section>';
 
-    page('Progrès', $h, '/progres');
+    page('Suivi', $h, '/suivi');
 }

@@ -54,7 +54,7 @@ contient('bandeau d\'état présent (role=status)', 'id="j-bandeau" role="status
 /* ---------- R14 : vocabulaire ---------- */
 section('R14');
 $heure = t('2026-12-03 09:00');
-foreach (['/progres', '/argent'] as $pg) {
+foreach (['/suivi', '/argent'] as $pg) {
     [, , $h] = get($pg);
     verifie("$pg : le mot sauvé n'est plus là", !preg_match('~[Ss]auvé~u', $h));
 }
@@ -79,7 +79,7 @@ section('R01');
 [, , $h] = get('/');
 $e = etat_page($h);
 verifie('état du jour : semaine présente avec sa limite', isset($e['semaine']['limite']) && $e['semaine']['limite'] > 0, $e['semaine'] ?? null);
-[$c, , $h] = get('/progres');
+[$c, , $h] = get('/suivi');
 egal('Progrès répond', 200, $c);
 contient('Progrès : bloc de la semaine', 'Cette semaine', $h);
 
@@ -91,7 +91,7 @@ connexion();
 jour1('2026-12-01');
 for ($i = 0; $i < 6; $i++) fumer(t(sprintf('2026-12-%02d 10:00', 1 + $i)), 12);
 fumer(t('2026-12-07 10:00'), 16);
-[, , $h] = get('/progres');
+[, , $h] = get('/suivi');
 contient('« 6 sur 7 » dans l\'objectif', '6 sur 7', $h);
 absent('pas de « 0 jour » à l\'écran', '0 jour<', $h);
 absent('pas de série en cours affichée sous 2', 'Série en cours', $h);
@@ -136,16 +136,16 @@ egal('delta invalide refusé', 0, (int)val("SELECT COUNT(*) FROM methodes_histor
 
 /* ---------- R06 : tendances ---------- */
 section('R06');
-foreach ([30, 90, 365] as $f) { [$c, , $h] = get('/progres?fenetre=' . $f); egal("Progrès, fenêtre $f : 200", 200, $c); }
+foreach ([30, 90, 365] as $f) { [$c, , $h] = get('/suivi?fenetre=' . $f); egal("Progrès, fenêtre $f : 200", 200, $c); }
 contient('fenêtre 365 : par semaine', 'Fumées et limite par semaine', $h);
-[, , $h] = get('/progres?fenetre=30');
+[, , $h] = get('/suivi?fenetre=30');
 contient('fenêtre 30 : courbe de la moyenne mobile', 'class="moy"', $h);
-[, , $h] = get('/progres?fenetre=12345');
+[, , $h] = get('/suivi?fenetre=12345');
 contient('fenêtre invalide : 30 jours', 'Fumées et objectif par jour', $h);
 
 /* ---------- R07 : rien avant 14 jours terminés ---------- */
 section('R07');
-absent('moins de 14 jours terminés : pas de « bons coups »', 'Tes bons coups', get('/progres')[2]);
+absent('moins de 14 jours terminés : pas de « bons coups »', 'Tes bons coups', get('/suivi')[2]);
 
 /* ---------- R13 : corriger ---------- */
 section('R13');
@@ -223,7 +223,7 @@ exec('mariadb pudpuff_test < ' . escapeshellarg($racine . '/db/migrations/001_et
 contient('méthode 0 à 14 : la section apparaît, repliée', '<details class="element" id="etapes-sante"><summary>Ce qui change quand on arrête</summary>', $h);
 contient('avec la source', 'cesser-fumer.html', $h);
 absent('pas d\'étape mise en évidence sous un objectif de 14', 'class="atteinte"', $h);
-absent('Progrès : la section n\'y est plus', 'Le jour où tu arrêtes', get('/progres')[2]);
+absent('Progrès : la section n\'y est plus', 'Le jour où tu arrêtes', get('/suivi')[2]);
 
 /* ---------- R19 : fiches des aides ---------- */
 section('R19');
@@ -277,3 +277,17 @@ post('/parcours/date-arret', ['action' => 'effacer']);
 egal('effacée en un geste', '', (string)val("SELECT valeur FROM reglages WHERE cle = 'date_arret'"));
 post('/parcours/date-arret', ['date' => '2020-01-01']);
 egal('date passée refusée', '', (string)val("SELECT valeur FROM reglages WHERE cle = 'date_arret'"));
+
+/* ---------- R32 : navigation en 5 sections ---------- */
+section('R32');
+foreach (['/progres' => '/suivi', '/progres?fenetre=90' => '/suivi?fenetre=90', '/achats' => '/argent', '/plan' => '/parcours'] as $vieux => $neuf) egal("$vieux redirige (302) vers $neuf", [302, $neuf], [get($vieux)[0], lieu(get($vieux))]);
+foreach (['/' => '/', '/suivi' => '/suivi', '/argent' => '/argent', '/parcours' => '/parcours', '/plus' => '/plus', '/admin' => '/plus'] as $pg => $actif) {
+    [, , $h] = get($pg);
+    preg_match_all('~<a href="([^"]+)" aria-current="page"~', $h, $m);
+    egal("onglet actif sur $pg", [$actif], $m[1]);
+}
+[, , $h] = get('/');
+preg_match('~<nav class="nav"[^>]*>(.*?)</nav>~s', $h, $m);
+egal('5 onglets dans l\'ordre', ['Aujourd\'hui', 'Suivi', 'Argent', 'Parcours', 'Plus'], array_map(fn($x) => html_entity_decode($x, ENT_QUOTES), (preg_match_all('~<span>([^<]+)</span>~', $m[1] ?? '', $mm) ? $mm[1] : [])));
+[, , $h] = get('/plus');
+contient('Plus : Nouveautés en ligne discrète', 'Nouveautés de la version', $h);
