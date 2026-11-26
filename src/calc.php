@@ -576,6 +576,15 @@ function serie(array $jours): int
     return $n;
 }
 
+/** Régularité (R27) : [jours dans l'objectif, jours comptés] sur les $n derniers jours terminés. Une mauvaise journée n'efface rien. */
+function regularite(array $jours, int $n = 7): array
+{
+    $f = array_slice(array_values($jours), -max(1, $n));
+    $ok = 0;
+    foreach ($f as $j) if ((int)$j['fumees'] <= (int)$j['permises']) $ok++;
+    return [$ok, count($f)];
+}
+
 /** Plus longue série. */
 function meilleure_serie(array $jours): int
 {

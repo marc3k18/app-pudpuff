@@ -239,6 +239,13 @@ egal('cartouche : pourcentage utilisé', 23, $d['pct']);
 egal('cartouche : fin au rythme moyen (154 / 11,5 = 13,4, donc 14 jours)', '2026-12-08', $d['fin_projetee']);
 egal('cartouche : moyenne à 0, pas de date de fin', null, decompte(200, 0, '2026-11-20', 14, 0, '2026-11-24', 0.0)['fin_projetee']);
 
+section('R27 régularité');
+$jr = array_merge(array_fill(0, 6, ['fumees' => 12, 'permises' => 14]), [['fumees' => 16, 'permises' => 14]]);
+egal('6 bons jours, un dépassement : 6 sur 7', [6, 7], regularite($jr));
+egal('et la série en cours vaut 0 (elle n\'est donc pas affichée)', 0, serie($jr));
+egal('moins de 7 jours terminés : sur ce qui existe', [2, 2], regularite([['fumees' => 1, 'permises' => 14], ['fumees' => 14, 'permises' => 14]]));
+egal('aucun jour : 0 sur 0', [0, 0], regularite([]));
+
 /* ======================= Partie 2 : scénarios sur base d'essai ======================= */
 $racine = function_exists('posix_geteuid') && posix_geteuid() === 0;
 if (!$racine) {

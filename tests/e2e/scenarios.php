@@ -81,3 +81,16 @@ verifie('état du jour : semaine présente avec sa limite', isset($e['semaine'][
 [$c, , $h] = get('/progres');
 egal('Progrès répond', 200, $c);
 contient('Progrès : bloc de la semaine', 'Cette semaine', $h);
+
+/* ---------- R27 : régularité, pas de « 0 jour » ---------- */
+section('R27');
+$bd = refaire_base();
+$heure = t('2026-12-08 09:00');
+connexion();
+jour1('2026-12-01');
+for ($i = 0; $i < 6; $i++) fumer(t(sprintf('2026-12-%02d 10:00', 1 + $i)), 12);
+fumer(t('2026-12-07 10:00'), 16);
+[, , $h] = get('/progres');
+contient('« 6 sur 7 » dans l\'objectif', '6 sur 7', $h);
+absent('pas de « 0 jour » à l\'écran', '0 jour<', $h);
+absent('pas de série en cours affichée sous 2', 'Série en cours', $h);

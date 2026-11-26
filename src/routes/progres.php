@@ -19,6 +19,8 @@ if ($chemin === '/progres') {
     $totSauve = array_sum(array_column($jours, 'sauve'));
     $totDepense = array_sum(array_column($jours, 'depense'));
     $ref = reglage_int('reference');
+    $reg = regularite($jours, 7);
+    $serie = serie($jours);
     $evitees = array_sum(array_map(fn($j) => $j['reference'] - $j['fumees'], $jours));
     $moy = moyenne_fenetre(array_column($jours, 'fumees'), $fen);
     $duree = duree_cartouche($nbC, $moy);
@@ -32,8 +34,9 @@ if ($chemin === '/progres') {
         . '<div><dt>Dépensé depuis le début</dt><dd>' . e(argent($totDepense)) . '</dd></div>'
         . '<div><dt>Économie par rapport à avant</dt><dd>' . e(argent($totSauve)) . '</dd><dd class="petit">par rapport à ' . e(pluriel($ref, 'cigarette', 'cigarettes')) . ' par jour</dd></div>'
         . '<div><dt>Cigarettes évitées</dt><dd>' . e((string)$evitees) . '</dd><dd class="petit">par rapport à ' . e((string)$ref) . ' par jour</dd></div>'
-        . '<div><dt>Série en cours</dt><dd>' . e(pluriel(serie($jours), 'jour', 'jours')) . '</dd></div>'
-        . '<div><dt>Meilleure série</dt><dd>' . e(pluriel(meilleure_serie($jours), 'jour', 'jours')) . '</dd></div>'
+        . '<div><dt>Dans l\'objectif</dt><dd>' . e($reg[0] . ' sur ' . $reg[1]) . '</dd><dd class="petit">' . e($reg[1] <= 1 ? 'jour terminé' : 'derniers jours') . '</dd></div>'
+        . ($serie >= 2 ? '<div><dt>Série en cours</dt><dd>' . e(pluriel($serie, 'jour', 'jours')) . '</dd></div>' : '')
+        . (meilleure_serie($jours) >= 1 ? '<div><dt>Meilleure série</dt><dd>' . e(pluriel(meilleure_serie($jours), 'jour', 'jours')) . '</dd></div>' : '')
         . '</dl></section>';
 
     // R01 : la semaine en cours et les 12 dernières semaines
