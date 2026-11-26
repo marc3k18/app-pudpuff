@@ -212,6 +212,33 @@ egal('badges : 7 jours le 7, cartouche le 14, pas 100 $, pas de zéro', [1 => '2
 egal('uuid valide', true, uuid_valide('0b9a7d0e-4c1f-4f6e-9a1b-2c3d4e5f6a7b'));
 egal('heure future ramenée à l\'heure du serveur', 100, heure_evenement(200, 100));
 
+/* ======================= Version 1.1 : fonctions pures ======================= */
+section('R01 semaine');
+egal('lundi de jeudi 3 déc. 2026', '2026-11-30', lundi_de('2026-12-03', 1));
+egal('lundi d\'un lundi', '2026-11-30', lundi_de('2026-11-30', 1));
+egal('lundi d\'un dimanche', '2026-11-30', lundi_de('2026-12-06', 1));
+egal('semaine commençant le dimanche', '2026-11-29', lundi_de('2026-12-03', 0));
+$tj = fn(int $f, int $p, int $t) => ['fumees' => $f, 'permises' => $p, 'termine' => $t];
+$r = resume_periode([$tj(15, 14, 1), $tj(15, 14, 1), $tj(15, 14, 1), $tj(0, 14, 0)], 3, 14, 11.0);
+egal('3 jours à 15 pour 14 : limite 98, consommé 45, reste 53, par jour 13, projection 105', [98, 45, 53, 13, 105], [$r['limite'], $r['consomme'], $r['reste'], $r['par_jour'], $r['projection']]);
+egal('7 fois l\'objectif du jour (98), jamais écrit en dur', 7 * 14, resume_periode([$tj(0, 14, 0)], 6, 14, null)['limite']);
+egal('semaine commencée un jeudi (jour 1) : limite 56', 56, resume_periode([$tj(3, 14, 0)], 3, 14, null)['limite']);
+$r = resume_periode([$tj(2, 0, 1), $tj(0, 0, 0)], 5, 0, null);
+egal('objectif à 0 : aucune division par zéro (pourcentage 0, par jour 0)', [0, 0, 0], [$r['limite'], $r['pct'], $r['par_jour']]);
+$r = resume_periode([$tj(30, 14, 1), $tj(30, 14, 1), $tj(30, 14, 1), $tj(20, 14, 0)], 3, 14, null);
+egal('dépassement de la limite : reste négatif, par jour 0', [-12, 0], [$r['reste'], $r['par_jour']]);
+egal('pourcentage', 46, resume_periode([$tj(15, 14, 1), $tj(15, 14, 1), $tj(15, 14, 1), $tj(0, 14, 0)], 3, 14, null)['pct']);
+egal('sans jour terminé : projection avec la moyenne habituelle (11 × 7)', 77, resume_periode([$tj(0, 14, 0)], 6, 14, 11.0)['projection']);
+egal('la projection ne descend pas sous le déjà fumé', 25, resume_periode([$tj(25, 14, 0)], 0, 14, 5.0)['projection']);
+egal('dernier jour de la semaine : par jour = reste', 14, resume_periode(array_merge(array_fill(0, 6, $tj(14, 14, 1)), [$tj(0, 14, 0)]), 0, 14, null)['par_jour']);
+$sem = agreger_par_semaine([['jour' => '2026-11-26', 'fumees' => 10, 'permises' => 14], ['jour' => '2026-11-30', 'fumees' => 12, 'permises' => 14], ['jour' => '2026-12-06', 'fumees' => 9, 'permises' => 14]], 1);
+egal('agrégation par semaine : 2 semaines, sommes justes', [['2026-11-23', 10, 1, true], ['2026-11-30', 21, 2, true]], array_map(fn($x) => [$x['debut'], $x['fumees'], $x['jours'], $x['partielle']], $sem));
+egal('moyenne mobile sur 3', [1.0, 1.5, 2.0, 3.0], moyenne_mobile([1, 2, 3, 4], 3));
+$d = decompte(200, 46, '2026-11-20', 14, 0, '2026-11-24', 11.5);
+egal('cartouche : pourcentage utilisé', 23, $d['pct']);
+egal('cartouche : fin au rythme moyen (154 / 11,5 = 13,4, donc 14 jours)', '2026-12-08', $d['fin_projetee']);
+egal('cartouche : moyenne à 0, pas de date de fin', null, decompte(200, 0, '2026-11-20', 14, 0, '2026-11-24', 0.0)['fin_projetee']);
+
 /* ======================= Partie 2 : scénarios sur base d'essai ======================= */
 $racine = function_exists('posix_geteuid') && posix_geteuid() === 0;
 if (!$racine) {
@@ -443,6 +470,35 @@ if (!$racine) {
         annuler_cigarette($der);
         retablir_cigarette($der);
         egal('journée passée : annuler puis rétablir redonne le même total', $nb, fumees_jour('2026-12-02'));
+
+        section('R01 semaine sur base');
+        $refaire();
+        $a('2026-12-03 09:00');
+        demarrer_suivi('2026-11-30');
+        $fumer('2026-11-30 10:00', 15);
+        $fumer('2026-12-01 10:00', 15);
+        $fumer('2026-12-02 10:00', 15);
+        $a('2026-12-03 09:00'); assurer_plan();
+        $sc = semaine_courante();
+        egal('semaine du lundi 30 nov. : 98, 45, 53, 13, 105', [98, 45, 53, 13, 105, '2026-11-30'], [$sc['limite'], $sc['consomme'], $sc['reste'], $sc['par_jour'], $sc['projection'], $sc['debut']]);
+        annuler_cigarette((string)q("SELECT uuid FROM cigarettes WHERE jour = '2026-12-01' LIMIT 1")->fetchColumn());
+        egal('une cigarette retirée d\'un jour passé change le consommé', 44, semaine_courante()['consomme']);
+        $refaire();
+        $a('2026-12-03 09:00');
+        demarrer_suivi('2026-12-03');
+        assurer_plan();
+        egal('jour 1 un jeudi : limite 56', 56, semaine_courante()['limite']);
+        q("UPDATE reglages SET valeur = '0' WHERE cle = 'semaine_debut'"); reglages_oublier();
+        egal('semaine qui commence le dimanche : fin le samedi 5 déc.', '2026-12-05', semaine_courante()['fin']);
+        q("UPDATE reglages SET valeur = '1' WHERE cle = 'semaine_debut'"); reglages_oublier();
+        $refaire();
+        $a('2026-12-24 09:00');
+        demarrer_suivi('2026-11-02');
+        for ($i = 0; $i < 22; $i++) $fumer(jour_ajoute('2026-11-02', $i) . ' 10:00', 10 + $i % 3);
+        $a('2026-12-24 09:00'); assurer_plan();
+        $sp = semaines_passees(12);
+        egal('semaines passées : la plus récente d\'abord, sans la semaine en cours', '2026-12-14', $sp[0]['debut']);
+        egal('semaines passées : la semaine du 2 nov. a 7 jours et sa somme', [7, 76], [end($sp)['jours'], end($sp)['fumees']]);
 
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;

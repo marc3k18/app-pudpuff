@@ -33,7 +33,8 @@ function etat_jour(): array
     $etat['d'] = ($l && $l['methode'] === 'D') ? ['intervalle' => (int)$l['intervalle_min']] : null;
     $etat['horaire'] = ($l && (int)$l['horaire'] && !in_array($l['methode'], ['D', 'F'], true)) ? horaire_du_jour($auj, $permises) : null;
     $dc = decompte_courant();
-    $etat['cartouche'] = $dc ? ['jour1' => $dc['jour1'], 'jour1_txt' => date_fr($dc['jour1']), 'reste' => $dc['reste'], 'cible' => $dc['cible'], 'cible_txt' => date_fr($dc['cible']), 'jours' => $dc['jours'], 'par_jour' => $dc['par_jour'], 'depasse' => $dc['depasse'], 'budget' => $dc['budget']] : null;
+    $etat['semaine'] = semaine_courante();
+    $etat['cartouche'] = $dc ? ['pct' => $dc['pct'], 'fin_projetee' => $dc['fin_projetee'], 'fin_projetee_txt' => $dc['fin_projetee'] ? date_fr($dc['fin_projetee']) : null, 'jour1' => $dc['jour1'], 'jour1_txt' => date_fr($dc['jour1']), 'reste' => $dc['reste'], 'cible' => $dc['cible'], 'cible_txt' => date_fr($dc['cible']), 'jours' => $dc['jours'], 'par_jour' => $dc['par_jour'], 'depasse' => $dc['depasse'], 'budget' => $dc['budget']] : null;
     $etat['declencheurs'] = q('SELECT id, nom FROM declencheurs WHERE actif = 1 ORDER BY ordre, id')->fetchAll();
     if (($l['methode'] ?? '') === 'F') {
         $moments = moments_actifs();

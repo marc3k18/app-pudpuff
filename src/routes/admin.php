@@ -29,6 +29,7 @@ const REGLAGES_DEFS = [
     'double_tap_s' => ['Protection contre le double tap (secondes)', 'Saisie', 'int', 1, 30],
     'minuteur_min' => ['Durée du minuteur d\'envie (minutes)', 'Saisie', 'int', 1, 30],
     'fenetre_moyenne' => ['Fenêtre des moyennes (jours)', 'Statistiques', 'int', 1, 90],
+    'semaine_debut' => ['Premier jour de la semaine (1 : lundi, 0 : dimanche)', 'Statistiques', 'int', 0, 1],
     'fenetre_graphique' => ['Fenêtre du graphique (jours)', 'Statistiques', 'int', 7, 365],
     'session_jours' => ['Durée de la connexion (jours, 30 au plus)', 'Sécurité', 'int', 1, 30],
     'max_tentatives' => ['Échecs de connexion avant blocage d\'une heure', 'Sécurité', 'int', 3, 50],

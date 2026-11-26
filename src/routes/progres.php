@@ -36,6 +36,26 @@ if ($chemin === '/progres') {
         . '<div><dt>Meilleure série</dt><dd>' . e(pluriel(meilleure_serie($jours), 'jour', 'jours')) . '</dd></div>'
         . '</dl></section>';
 
+    // R01 : la semaine en cours et les 12 dernières semaines
+    $sc = semaine_courante();
+    $h .= '<section class="bloc"><h2>Cette semaine</h2>'
+        . '<p class="gros">' . e($sc['consomme'] . ' sur ' . $sc['limite']) . '</p>'
+        . '<meter min="0" max="' . max(1, $sc['limite']) . '" value="' . min(max(1, $sc['limite']), $sc['consomme']) . '"></meter>'
+        . '<p>' . ($sc['reste'] >= 0 ? 'Il en reste ' . e((string)$sc['reste']) . ' pour la semaine'
+            . ($sc['jours_restants'] > 0 ? ', soit ' . e(pluriel($sc['par_jour'], 'par jour', 'par jour')) . ' en moyenne' : '') . '.'
+            : e(pluriel(-$sc['reste'], 'de plus que la limite de la semaine', 'de plus que la limite de la semaine')) . '.')
+        . ' Au rythme actuel, la semaine finirait autour de ' . e((string)$sc['projection']) . '.</p>'
+        . '<p class="petit">Du ' . e(date_fr($sc['debut'])) . ' au ' . e(date_fr($sc['fin'])) . '. La limite est la somme de tes objectifs de chaque jour.</p>';
+    $passees = semaines_passees(12);
+    if ($passees) {
+        $h .= '<details class="element"><summary>Les semaines d\'avant</summary><table class="tableau"><thead><tr><th>Semaine du</th><th>Fumées</th><th>Limite</th><th>Écart</th></tr></thead><tbody>';
+        foreach ($passees as $s) {
+            $h .= '<tr><td>' . e(date_fr($s['debut'])) . ($s['partielle'] ? ' <small>(partielle)</small>' : '') . '</td><td>' . $s['fumees'] . '</td><td>' . $s['permises'] . '</td><td>' . e(($s['ecart'] > 0 ? '+' : '') . $s['ecart']) . '</td></tr>';
+        }
+        $h .= '</tbody></table></details>';
+    }
+    $h .= '</section>';
+
     $h .= '<section class="bloc"><h2>Ta cartouche</h2><p>Au rythme des ' . e(pluriel(min($fen, max(1, count($jours))), 'derniers jours', 'derniers jours')) . ', ta cartouche dure '
         . ($duree === null ? '<strong>une durée indéfinie</strong>' : '<strong>' . e(number_format($duree, 1, ',', ' ')) . ' jours</strong>')
         . '. Ton objectif d\'aujourd\'hui la fait durer ' . ($cible === null ? 'indéfiniment' : e(number_format($cible, 1, ',', ' ')) . ' jours') . '.</p>';

@@ -72,3 +72,12 @@ egal('sans toucher de puce : la cigarette reste « Pas précisé »', null, val(
 $dec = (int)val("SELECT id FROM declencheurs WHERE nom = 'Café'");
 $r = api('/api/evenements', ['evenements' => [['type' => 'preciser', 'uuid' => $u, 'ts' => $heure * 1000, 'declencheur_id' => $dec]]]);
 egal('puce touchée (événement preciser, même hors ligne au retour du réseau) : déclencheur enregistré', $dec, (int)val('SELECT declencheur_id FROM cigarettes WHERE uuid = ?', [$u]));
+
+/* ---------- R01 : semaine dans l'état et dans Progrès ---------- */
+section('R01');
+[, , $h] = get('/');
+$e = etat_page($h);
+verifie('état du jour : semaine présente avec sa limite', isset($e['semaine']['limite']) && $e['semaine']['limite'] > 0, $e['semaine'] ?? null);
+[$c, , $h] = get('/progres');
+egal('Progrès répond', 200, $c);
+contient('Progrès : bloc de la semaine', 'Cette semaine', $h);

@@ -166,7 +166,7 @@ function decompte_courant(): ?array
     $per = periode_pour($auj);
     if (!$per) return null;
     $pause = jours_pause_periode($per, $auj);
-    $d = decompte((int)$per['budget'], fumees_entre((string)$per['jour1'], $auj), (string)$per['jour1'], (int)$per['duree'], $pause, $auj);
+    $d = decompte((int)$per['budget'], fumees_entre((string)$per['jour1'], $auj), (string)$per['jour1'], (int)$per['duree'], $pause, $auj, moyenne_habituelle());
     return $d + ['jour1' => (string)$per['jour1'], 'budget' => (int)$per['budget'], 'periode_id' => (int)$per['id']];
 }
 
@@ -345,6 +345,50 @@ function jours_termines(?int $derniers = null): array
         ];
     }
     return $out;
+}
+
+/**
+ * Journées (jours logiques) du jour $a au jour $b, chronologiques, avec le nombre fumé recompté (R01).
+ * Une seule requête : plan_jours joint au compte des cigarettes non supprimées. Jamais d'horodatage ici.
+ */
+function jours_periode(string $a, string $b): array
+{
+    if ($b < $a) return [];
+    return array_map(fn($r) => ['jour' => (string)$r['jour'], 'fumees' => (int)$r['fumees'], 'permises' => (int)$r['permises'], 'termine' => (int)$r['termine']],
+        q('SELECT p.jour, p.permises, p.termine, COALESCE(c.n, 0) AS fumees
+           FROM plan_jours p LEFT JOIN (SELECT jour, COUNT(*) AS n FROM cigarettes WHERE supprimee = 0 AND jour BETWEEN ? AND ? GROUP BY jour) c ON c.jour = p.jour
+           WHERE p.jour BETWEEN ? AND ? ORDER BY p.jour', [$a, $b, $a, $b])->fetchAll());
+}
+
+function semaine_debut(): int { return reglage('semaine_debut') === '0' ? 0 : 1; }
+
+/** Moyenne habituelle des jours terminés (fenêtre des moyennes), null s'il n'y en a pas. */
+function moyenne_habituelle(): ?float
+{
+    $f = max(1, reglage_int('fenetre_moyenne'));
+    return moyenne_fenetre(array_column(jours_termines($f), 'fumees'), $f);
+}
+
+/** Semaine en cours (R01) : du premier jour de la semaine (ou du jour 1 s'il est plus tard) à la fin de la semaine. */
+function semaine_courante(): array
+{
+    $auj = aujourdhui();
+    $lundi = lundi_de($auj, semaine_debut());
+    $fin = jour_ajoute($lundi, 6);
+    $debut = max($lundi, date_depart());
+    $l = ligne_plan($auj);
+    $r = resume_periode(jours_periode($debut, $auj), jours_entre($auj, $fin), (int)($l['permises'] ?? 0), moyenne_habituelle());
+    return $r + ['debut' => $lundi, 'fin' => $fin];
+}
+
+/** Les $n dernières semaines terminées (avant la semaine en cours), de la plus récente à la plus ancienne : total, limite, écart. */
+function semaines_passees(int $n = 12): array
+{
+    $depart = date_depart();
+    if ($depart === '') return [];
+    $lundi = lundi_de(aujourdhui(), semaine_debut());
+    $sem = agreger_par_semaine(jours_periode(max($depart, jour_ajoute($lundi, -7 * $n)), jour_ajoute($lundi, -1)), semaine_debut());
+    return array_reverse(array_map(fn($s) => $s + ['ecart' => $s['fumees'] - $s['permises']], $sem));
 }
 
 /** Effet d'un achat entré avec une date passée : journées terminées touchées, avant et après (plan 6.2). */

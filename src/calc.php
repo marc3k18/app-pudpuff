@@ -376,7 +376,7 @@ function date_cible_periode(string $jour1, int $duree, int $joursPause): string
  * Décompte de cartouche pour l'écran. $fumees : toutes les cigarettes de la période jusqu'à maintenant.
  * Retourne reste, date cible, jours restants et N par jour (null si la date est atteinte).
  */
-function decompte(int $budget, int $fumees, string $jour1, int $duree, int $joursPause, string $aujourdhui): array
+function decompte(int $budget, int $fumees, string $jour1, int $duree, int $joursPause, string $aujourdhui, ?float $moyenne = null): array
 {
     $cible = date_cible_periode($jour1, $duree, $joursPause);
     $reste = $budget - $fumees;
@@ -387,7 +387,17 @@ function decompte(int $budget, int $fumees, string $jour1, int $duree, int $jour
         'jours' => $jr,
         'par_jour' => $jr > 0 ? max(0, intdiv(max(0, $reste), $jr)) : null,
         'depasse' => $jr <= 0 ? -$jr : 0,
+        // R01 : pourcentage utilisé, et date de fin au rythme moyen (null : moyenne à 0 ou inconnue)
+        'pct' => $budget > 0 ? arrondi_div(max(0, $fumees) * 100, $budget) : 0,
+        'fin_projetee' => fin_cartouche_projetee($reste, $aujourdhui, $moyenne),
     ];
+}
+
+/** Au rythme moyen, jour où la cartouche est vide : aujourd'hui + plafond(reste / moyenne). Null si la moyenne est nulle ou inconnue. */
+function fin_cartouche_projetee(int $reste, string $aujourdhui, ?float $moyenne): ?string
+{
+    if ($moyenne === null || $moyenne <= 0) return null;
+    return jour_ajoute($aujourdhui, (int)ceil(max(0, $reste) / $moyenne));
 }
 
 /** Budget et durée d'une nouvelle période : quantité × format. */
@@ -473,6 +483,84 @@ function projection(array $sauves, int $fenetre): ?array
 function stock_estime(int $achetees, int $fumeesDepuis, int $ajustements): int
 {
     return max(0, $achetees - $fumeesDepuis + $ajustements);
+}
+
+/* ===================== Semaine et périodes (R01, R06, R07) ===================== */
+
+/**
+ * Premier jour de la semaine qui contient $jour. $debut : 1 = lundi, 0 = dimanche (réglage semaine_debut).
+ * Les dates sont des jours logiques : la semaine va donc de lundi 4 h à lundi suivant 4 h.
+ */
+function lundi_de(string $jour, int $debut): string
+{
+    $w = (int)(new DateTimeImmutable($jour . ' 12:00:00', utc()))->format('w');
+    return jour_ajoute($jour, -((($w - $debut) % 7 + 7) % 7));
+}
+
+/**
+ * Résumé d'une période (semaine ou cartouche), même calcul pour les deux.
+ * $jours : lignes ['fumees', 'permises', 'termine'] de la période jusqu'à aujourd'hui (aujourd'hui non terminé).
+ * $joursAVenir : jours de la période après aujourd'hui, estimés à $objectifAVenir (l'objectif d'aujourd'hui).
+ * $moyenneSecours : moyenne habituelle, utilisée pour la projection s'il n'y a encore aucun jour terminé.
+ * Retourne limite, consomme, reste, pct (0 si limite à 0), par_jour (plancher, jamais sous 0), jours_restants, projection.
+ * La projection ne descend jamais sous ce qui est déjà fumé.
+ */
+function resume_periode(array $jours, int $joursAVenir, int $objectifAVenir, ?float $moyenneSecours): array
+{
+    $limite = max(0, $joursAVenir) * max(0, $objectifAVenir);
+    $consomme = 0; $consTermines = 0; $nTermines = 0; $nonTermines = max(0, $joursAVenir);
+    foreach ($jours as $j) {
+        $limite += (int)$j['permises'];
+        $consomme += (int)$j['fumees'];
+        if ((int)$j['termine']) { $consTermines += (int)$j['fumees']; $nTermines++; } else $nonTermines++;
+    }
+    $reste = $limite - $consomme;
+    $moy = $nTermines > 0 ? $consTermines / $nTermines : ($moyenneSecours ?? 0.0);
+    $proj = $consTermines + arrondi($moy * $nonTermines);
+    return [
+        'limite' => $limite,
+        'consomme' => $consomme,
+        'reste' => $reste,
+        'pct' => $limite > 0 ? arrondi_div($consomme * 100, $limite) : 0,
+        'par_jour' => $nonTermines > 0 ? intdiv(max(0, $reste), $nonTermines) : 0,
+        'jours_restants' => $nonTermines,
+        'projection' => max($consomme, $proj),
+    ];
+}
+
+/**
+ * Regroupe des journées par semaine. $jours : lignes chronologiques ['jour', 'fumees', 'permises', ...].
+ * Retourne, dans l'ordre, ['debut', 'fumees', 'permises', 'jours', 'partielle' (moins de 7 jours)].
+ * La somme des semaines égale toujours la somme des jours.
+ */
+function agreger_par_semaine(array $jours, int $debut): array
+{
+    $out = [];
+    foreach ($jours as $j) {
+        $l = lundi_de((string)$j['jour'], $debut);
+        $out[$l] ??= ['debut' => $l, 'fumees' => 0, 'permises' => 0, 'jours' => 0, 'partielle' => true];
+        $out[$l]['fumees'] += (int)$j['fumees'];
+        $out[$l]['permises'] += (int)$j['permises'];
+        $out[$l]['jours']++;
+    }
+    foreach ($out as &$s) $s['partielle'] = $s['jours'] < 7;
+    unset($s);
+    return array_values($out);
+}
+
+/** Moyenne mobile : pour chaque position, moyenne des $n dernières valeurs (moins au début de la série). */
+function moyenne_mobile(array $vals, int $n): array
+{
+    $vals = array_values($vals);
+    $n = max(1, $n);
+    $out = [];
+    $somme = 0;
+    foreach ($vals as $i => $v) {
+        $somme += $v;
+        if ($i >= $n) $somme -= $vals[$i - $n];
+        $out[] = (float)$somme / min($n, $i + 1);
+    }
+    return $out;
 }
 
 /* ===================== Séries et badges (plan 8) ===================== */

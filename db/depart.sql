@@ -17,6 +17,7 @@ INSERT IGNORE INTO reglages (cle, valeur) VALUES
  ('question_secondes', '10'),
  ('minuteur_min', '5'),
  ('fenetre_moyenne', '7'),
+ ('semaine_debut', '1'),
  ('fenetre_graphique', '30'),
  ('double_tap_s', '3'),
  ('h_duree', '14'),
