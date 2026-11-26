@@ -10,3 +10,4 @@ Le compte `pudpuff`@`localhost` n'a que SELECT, INSERT, UPDATE, DELETE : toute m
 |---|---|---|
 | 001_etapes_sante.sql | 2026-11-25 | Étapes santé de Santé Canada, avec la source |
 | 002_ressources.sql | 2026-11-25 | Adresse J'ARRÊTE vérifiée, avis sur SMAT |
+| 003_nom_unique.sql | 2026-11-25 | Nom d'utilisateur unique |

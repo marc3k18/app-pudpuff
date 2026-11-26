@@ -18,15 +18,20 @@ if ($chemin === '/connexion') {
             $erreur = 'Trop d\'essais. Réessaie dans ' . pluriel((int)ceil($attente / 60), 'minute', 'minutes') . '.';
         } else {
             $pw = (string)($_POST['mdp'] ?? '');
-            $c = q('SELECT id, mdp_hash FROM comptes ORDER BY id LIMIT 1')->fetch();
-            if ($c && $c['mdp_hash'] && $pw !== '' && password_verify($pw, (string)$c['mdp_hash'])) {
+            $nom = trim((string)($_POST['nom'] ?? ''));
+            // Le nom est comparé sans tenir compte des majuscules (collation de la base)
+            $c = $nom === '' ? null : (q('SELECT id, mdp_hash FROM comptes WHERE nom = ?', [mb_substr($nom, 0, 60)])->fetch() ?: null);
+            // Même travail que le nom existe ou non : le temps de réponse ne révèle pas le nom
+            $hash = ($c && $c['mdp_hash']) ? (string)$c['mdp_hash'] : '$argon2id$v=19$m=65536,t=4,p=1$ci5pT2kzdEo5SHNPZHpPSQ$9m8oLt6S5leW38756qFi5d61gdmJzxN60unYYKTpT50';
+            $bon = $pw !== '' && password_verify($pw, $hash);
+            if ($c && $c['mdp_hash'] && $bon) {
                 noter_tentative(true);
                 if (password_needs_rehash((string)$c['mdp_hash'], PASSWORD_ARGON2ID)) q('UPDATE comptes SET mdp_hash = ? WHERE id = ?', [hacher_mdp($pw), $c['id']]);
                 connecter((int)$c['id']);
                 redirect('/');
             }
             noter_tentative(false);
-            $erreur = 'Mot de passe incorrect.';
+            $erreur = 'Nom d\'utilisateur ou mot de passe incorrect.';
         }
     }
     $existe = (bool)q('SELECT 1 FROM comptes LIMIT 1')->fetchColumn();
@@ -38,7 +43,8 @@ if ($chemin === '/connexion') {
         $corps .= '<p class="erreur" id="cle-erreur"' . ($erreur === '' ? ' hidden' : '') . ' role="alert">' . e($erreur) . '</p>'
             . '<button type="button" class="btn grand" id="cle-connexion" hidden>' . icone('cle') . ' Entrer avec ma clé d\'accès</button>'
             . '<p class="ou" id="cle-ou" hidden>ou</p>'
-            . form('/connexion', champ('mdp', 'Mot de passe', '', 'password', ['autocomplete' => 'current-password', 'required' => true]) . bouton('Entrer', 'btn secondaire'));
+            . form('/connexion', champ('nom', 'Nom d\'utilisateur', (string)($_POST['nom'] ?? ''), 'text', ['autocomplete' => 'username', 'autocapitalize' => 'none', 'spellcheck' => 'false', 'required' => true, 'maxlength' => '40'])
+                . champ('mdp', 'Mot de passe', '', 'password', ['autocomplete' => 'current-password', 'required' => true]) . bouton('Entrer', 'btn secondaire'));
     }
     page('Connexion', $corps . '</section>', '', ['sans_nav' => true, 'classe' => 'page-connexion']);
 }
@@ -71,13 +77,15 @@ if (preg_match('~^/acces/([A-Za-z0-9_-]+)$~', $chemin, $m)) {
     if ($post) {
         $pw = (string)($_POST['mdp'] ?? '');
         $pw2 = (string)($_POST['mdp2'] ?? '');
-        $erreur = probleme_mdp($pw) ?? ($pw !== $pw2 ? 'Les deux mots de passe ne sont pas pareils.' : '');
+        $existant = q('SELECT id, nom FROM comptes ORDER BY id LIMIT 1')->fetch();
+        $nom = $existant ? (string)$existant['nom'] : trim((string)($_POST['nom'] ?? ''));
+        $erreur = probleme_nom($nom) ?? probleme_mdp($pw) ?? ($pw !== $pw2 ? 'Les deux mots de passe ne sont pas pareils.' : '');
         if ($erreur === '') {
             // Usage unique : on marque le lien d'abord, et seulement s'il est encore libre
             if (q('UPDATE liens_acces SET utilise_le = UTC_TIMESTAMP() WHERE id = ? AND utilise_le IS NULL', [$lien['id']])->rowCount() !== 1) redirect('/connexion');
             $c = q('SELECT id FROM comptes ORDER BY id LIMIT 1')->fetch();
             if (!$c) {
-                q('INSERT INTO comptes (nom, mdp_hash) VALUES (?, ?)', ['Marc', hacher_mdp($pw)]);
+                q('INSERT INTO comptes (nom, mdp_hash) VALUES (?, ?)', [$nom, hacher_mdp($pw)]);
                 $uid = (int)db()->lastInsertId();
             } else {
                 $uid = (int)$c['id'];
@@ -93,7 +101,10 @@ if (preg_match('~^/acces/([A-Za-z0-9_-]+)$~', $chemin, $m)) {
         . '<p>Choisis ton mot de passe de secours. Ensuite, tu vas enregistrer ta clé d\'accès (empreinte ou NIP du téléphone).</p>'
         . ($erreur !== '' ? '<p class="erreur" role="alert">' . e($erreur) . '</p>' : '')
         . form('/acces/' . $jeton,
-            champ('mdp', 'Mot de passe (' . max(8, reglage_int('mdp_min')) . ' caractères ou plus)', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => (string)max(8, reglage_int('mdp_min'))])
+            (($ex = q('SELECT nom FROM comptes ORDER BY id LIMIT 1')->fetchColumn()) !== false
+                ? '<p>Nom d\'utilisateur : <strong>' . e($ex) . '</strong></p><input type="text" name="nom" value="' . e($ex) . '" autocomplete="username" hidden>'
+                : champ('nom', 'Nom d\'utilisateur', 'Marc', 'text', ['autocomplete' => 'username', 'autocapitalize' => 'none', 'required' => true, 'maxlength' => '40']))
+            . champ('mdp', 'Mot de passe (' . max(8, reglage_int('mdp_min')) . ' caractères ou plus)', '', 'password', ['autocomplete' => 'new-password', 'required' => true, 'minlength' => (string)max(8, reglage_int('mdp_min'))])
             . champ('mdp2', 'Encore une fois', '', 'password', ['autocomplete' => 'new-password', 'required' => true])
             . bouton('Enregistrer et continuer', 'btn grand'))
         . '</section>';

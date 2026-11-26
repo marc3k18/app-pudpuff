@@ -252,6 +252,13 @@ function hacher_mdp(string $pw): string
     return password_hash($pw, PASSWORD_ARGON2ID);
 }
 
+/** Nom d'utilisateur : 2 à 40 caractères, lettres, chiffres, espace, point, tiret court, souligné. */
+function probleme_nom(string $nom): ?string
+{
+    if (!preg_match('~^[\p{L}\p{N}._ -]{2,40}$~u', $nom)) return 'Le nom d\'utilisateur doit avoir de 2 à 40 caractères (lettres, chiffres, espace, point, tiret, souligné).';
+    return null;
+}
+
 function probleme_mdp(string $pw): ?string
 {
     $min = max(8, reglage_int('mdp_min') ?: 10);

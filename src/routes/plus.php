@@ -85,9 +85,22 @@ if ($post && $chemin === '/plus/securite/mdp') {
     redirect('/plus/securite');
 }
 
+if ($post && $chemin === '/plus/securite/nom') {
+    $nom = trim((string)($_POST['nom'] ?? ''));
+    if (($pb = probleme_nom($nom)) !== null) flash($pb);
+    elseif (q('SELECT 1 FROM comptes WHERE nom = ? AND id <> ?', [$nom, compte()['id']])->fetchColumn()) flash('Ce nom est déjà pris.');
+    else {
+        q('UPDATE comptes SET nom = ? WHERE id = ?', [$nom, compte()['id']]);
+        flash('Nom d\'utilisateur changé : ' . $nom . '.');
+    }
+    redirect('/plus/securite');
+}
+
 if ($chemin === '/plus/securite') {
     $cles = q('SELECT id, nom, cree_le, utilise_le FROM cles_acces WHERE compte_id = ? ORDER BY id', [compte()['id']])->fetchAll();
-    $h = '<section class="bloc"><h1>Sécurité</h1><h2>Clés d\'accès</h2>';
+    $h = '<section class="bloc"><h1>Sécurité</h1><h2>Nom d\'utilisateur</h2>'
+        . form('/plus/securite/nom', champ('nom', 'Nom d\'utilisateur', (string)compte()['nom'], 'text', ['autocomplete' => 'username', 'autocapitalize' => 'none', 'required' => true, 'maxlength' => '40']) . bouton('Changer le nom', 'btn secondaire'))
+        . '<h2>Clés d\'accès</h2>';
     if (!$cles) $h .= '<p>Aucune clé d\'accès. Ajoute celle de ce téléphone : tu vas entrer avec ton empreinte ou ton NIP.</p>';
     else {
         $h .= '<ul class="liste-simple">';
