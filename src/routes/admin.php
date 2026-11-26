@@ -51,7 +51,7 @@ const LISTES = [
 ];
 
 const CONTEXTES_PHRASES = ['sous' => 'Sous l\'objectif', 'pile' => 'Pile sur l\'objectif', 'depassement' => 'Dépassement', 'envie' => 'Envie résistée', 'palier' => 'Nouveau palier', 'serie' => 'Série de jours réussis', 'cartouche' => 'Cartouche qui dépasse la cible', 'matin' => 'Matin', 'soir' => 'Soir'];
-const TYPES_BADGES = ['serie' => 'Jours de suite dans l\'objectif', 'cartouche' => 'Cartouche qui dure', 'sauve' => 'Économie par rapport à avant', 'palier' => 'Premier palier plus bas', 'zero' => 'Premier jour sans cigarette'];
+const TYPES_BADGES = ['serie' => 'Jours de suite dans l\'objectif', 'cartouche' => 'Cartouche qui dure', 'sauve' => 'Économie par rapport à avant', 'palier' => 'Premier palier plus bas', 'zero' => 'Premier jour sans cigarette', 'baisse' => 'Première baisse (seuil en %)', 'periode' => 'Cartouche qui se rend à la cible'];
 
 function valeur_liste(string $type, mixed $v, ?int $max = null): mixed
 {

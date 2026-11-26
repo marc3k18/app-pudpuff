@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS trucs (
 
 CREATE TABLE IF NOT EXISTS badges (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    type ENUM('serie','cartouche','sauve','palier','zero') NOT NULL,
+    type ENUM('serie','cartouche','sauve','palier','zero','baisse','periode') NOT NULL,
     nom VARCHAR(80) NOT NULL,
     description VARCHAR(200) NOT NULL,
     seuil INT NOT NULL DEFAULT 0,

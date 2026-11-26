@@ -753,7 +753,8 @@ function verifier_badges(): array
     $jours = jours_termines();
     $premier = q('SELECT permises FROM plan_jours ORDER BY jour LIMIT 1')->fetchColumn();
     $nouveaux = [];
-    foreach (badges_atteints($jours, $defs, reglage_int('nb_cartouche'), $premier === false ? null : (int)$premier) as $id => $jour) {
+    $periodes = q('SELECT jour1, duree, ferme_le FROM periodes_cartouche WHERE ferme_le IS NOT NULL')->fetchAll();
+    foreach (badges_atteints($jours, $defs, reglage_int('nb_cartouche'), $premier === false ? null : (int)$premier, $periodes) as $id => $jour) {
         if (q('INSERT IGNORE INTO badges_obtenus (badge_id, jour) VALUES (?, ?)', [$id, $jour])->rowCount()) $nouveaux[] = $id;
     }
     return $nouveaux;

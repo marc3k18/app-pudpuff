@@ -132,3 +132,17 @@ INSERT INTO ressources (nom, telephone, url, details, ordre)
 SELECT 'Cesser en toute confiance (Santé Canada)', NULL, 'https://www.canada.ca/fr/sante-canada/services/tabagisme-et-tabac/cesser-fumer.html',
        'Les raisons d''arrêter, des objectifs à ta mesure et l''aide offerte près de chez toi.', 5
 WHERE NOT EXISTS (SELECT 1 FROM ressources WHERE url = 'https://www.canada.ca/fr/sante-canada/services/tabagisme-et-tabac/cesser-fumer.html');
+
+-- Nouvelles petites victoires (R26)
+INSERT INTO badges (type, nom, description, seuil, ordre)
+SELECT 'serie', 'Première journée dans l''objectif', 'Une première journée à l''objectif ou en dessous.', 1, 0
+WHERE NOT EXISTS (SELECT 1 FROM badges WHERE type = 'serie' AND seuil = 1);
+INSERT INTO badges (type, nom, description, seuil, ordre)
+SELECT 'serie', 'Un mois dans l''objectif', '30 jours de suite à l''objectif ou en dessous.', 30, 7
+WHERE NOT EXISTS (SELECT 1 FROM badges WHERE type = 'serie' AND seuil = 30);
+INSERT INTO badges (type, nom, description, seuil, ordre)
+SELECT 'baisse', 'Première baisse de 10 %', 'Un premier jour avec un objectif au moins 10 % sous celui du départ.', 10, 8
+WHERE NOT EXISTS (SELECT 1 FROM badges WHERE type = 'baisse');
+INSERT INTO badges (type, nom, description, seuil, ordre)
+SELECT 'periode', 'Une cartouche qui se rend', 'Une cartouche qui a duré au moins sa durée cible.', 0, 9
+WHERE NOT EXISTS (SELECT 1 FROM badges WHERE type = 'periode');

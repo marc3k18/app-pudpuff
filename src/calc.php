@@ -648,10 +648,11 @@ function meilleure_serie(array $jours): int
 
 /**
  * Badges atteints. $jours : jours terminés chronologiques ['jour', 'fumees', 'permises', 'sauve'].
- * $defs : [['id', 'type', 'seuil']] ; types : serie, cartouche, sauve, palier, zero.
+ * $defs : [['id', 'type', 'seuil']] ; types : serie, cartouche, sauve, palier, zero, baisse (R26), periode (R26).
+ * $periodes : cartouches fermées ['jour1', 'duree', 'ferme_le'] (type periode).
  * Retourne [id => jour où il est atteint].
  */
-function badges_atteints(array $jours, array $defs, int $nbCartouche, ?int $permisDepart): array
+function badges_atteints(array $jours, array $defs, int $nbCartouche, ?int $permisDepart, array $periodes = []): array
 {
     $out = [];
     foreach ($defs as $d) {
@@ -688,6 +689,18 @@ function badges_atteints(array $jours, array $defs, int $nbCartouche, ?int $perm
                 break;
             case 'zero':
                 foreach ($jours as $j) if ((int)$j['fumees'] === 0) { $quand = $j['jour']; break; }
+                break;
+            case 'baisse':
+                // Premier jour où l'objectif est à (100 moins seuil) % de celui du départ ou moins. Calcul en entiers.
+                foreach ($jours as $j) {
+                    if ($permisDepart !== null && $permisDepart > 0 && $seuil > 0 && (int)$j['permises'] * 100 <= $permisDepart * (100 - $seuil)) { $quand = $j['jour']; break; }
+                }
+                break;
+            case 'periode':
+                // Une cartouche fermée dont la durée réelle atteint sa durée cible : obtenue le jour de sa fermeture
+                $ok = array_filter($periodes, fn($p) => $p['ferme_le'] !== null && jours_entre((string)$p['jour1'], (string)$p['ferme_le']) >= (int)$p['duree']);
+                usort($ok, fn($a, $b) => strcmp((string)$a['ferme_le'], (string)$b['ferme_le']));
+                if ($ok) $quand = (string)$ok[0]['ferme_le'];
                 break;
         }
         if ($quand !== null) $out[$id] = $quand;

@@ -277,6 +277,15 @@ egal('projection annuelle : rien avant 14 jours', null, projection_annuelle([840
 egal('projection annuelle à 14 jours : 8,40 $ × 365 = 3 066,00 $', 306600, projection_annuelle(array_fill(0, 14, 840), 7, 14));
 egal('aucune division par zéro sans achat ni prix', 0, montant(14, 0, 1));
 
+section('R26 nouvelles étapes');
+$jb2 = [['jour' => '2026-12-01', 'fumees' => 12, 'permises' => 14, 'sauve' => 0], ['jour' => '2026-12-02', 'fumees' => 15, 'permises' => 14, 'sauve' => 0], ['jour' => '2026-12-03', 'fumees' => 12, 'permises' => 13, 'sauve' => 0], ['jour' => '2026-12-04', 'fumees' => 12, 'permises' => 12, 'sauve' => 0]];
+$defs2 = [['id' => 1, 'type' => 'serie', 'seuil' => 1], ['id' => 2, 'type' => 'baisse', 'seuil' => 10], ['id' => 3, 'type' => 'periode', 'seuil' => 0], ['id' => 4, 'type' => 'serie', 'seuil' => 30]];
+$per2 = [['jour1' => '2026-11-01', 'duree' => 14, 'ferme_le' => '2026-11-12'], ['jour1' => '2026-11-12', 'duree' => 14, 'ferme_le' => '2026-11-27'], ['jour1' => '2026-11-27', 'duree' => 14, 'ferme_le' => null]];
+egal('première journée dans l\'objectif dès le jour 1; baisse de 10 % (14 vers 12 : 1200 ≤ 1260); cartouche fermée après 15 jours', [1 => '2026-12-01', 2 => '2026-12-04', 3 => '2026-11-27'], badges_atteints($jb2, $defs2, 200, 14, $per2));
+egal('13 n\'est pas une baisse de 10 % (1300 > 1260)', [], badges_atteints(array_slice($jb2, 0, 3), [['id' => 2, 'type' => 'baisse', 'seuil' => 10]], 200, 14));
+egal('cartouche plus courte que la cible : pas d\'étape', [], badges_atteints([], [['id' => 3, 'type' => 'periode', 'seuil' => 0]], 200, 14, [$per2[0]]));
+egal('objectif de départ à 0 : pas de division, pas d\'étape de baisse', [], badges_atteints($jb2, [['id' => 2, 'type' => 'baisse', 'seuil' => 10]], 200, 0));
+
 /* ======================= Partie 2 : scénarios sur base d'essai ======================= */
 $racine = function_exists('posix_geteuid') && posix_geteuid() === 0;
 if (!$racine) {
@@ -590,6 +599,17 @@ if (!$racine) {
         egal('remise à zéro : fiches et cases gardées, cases décochées', [5, 4, 0], [(int)q('SELECT COUNT(*) FROM fiches_info')->fetchColumn(), (int)q('SELECT COUNT(*) FROM preparation_arret')->fetchColumn(), (int)q('SELECT SUM(fait) FROM preparation_arret')->fetchColumn()]);
         egal('preparation_arret dans l\'export, pas dans TABLES_DONNEES', [true, false], [in_array('preparation_arret', TABLES_EXPORT, true), in_array('preparation_arret', TABLES_DONNEES, true)]);
         egal('fiches_info dans l\'export, pas dans la remise à zéro', [true, false], [in_array('fiches_info', TABLES_EXPORT, true), in_array('fiches_info', TABLES_DONNEES, true)]);
+
+        section('R26 sur base');
+        $refaire();
+        $a('2026-12-02 09:00');
+        demarrer_suivi('2026-12-01');
+        $fumer('2026-12-01 10:00', 12);
+        $a('2026-12-02 09:00'); assurer_plan();
+        egal('dès la fin du jour 1 : « Première journée dans l\'objectif » obtenue', 1, (int)q("SELECT COUNT(*) FROM badges_obtenus o JOIN badges b ON b.id = o.badge_id WHERE b.type = 'serie' AND b.seuil = 1")->fetchColumn());
+        q("UPDATE badges SET seuil = 99 WHERE type = 'serie' AND seuil = 1");
+        verifier_badges();
+        egal('une étape déjà obtenue reste obtenue', 1, (int)q("SELECT COUNT(*) FROM badges_obtenus o JOIN badges b ON b.id = o.badge_id WHERE b.type = 'serie' AND b.seuil = 99")->fetchColumn());
 
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;
