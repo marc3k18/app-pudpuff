@@ -1,0 +1,594 @@
+<?php
+declare(strict_types=1);
+
+/*
+ * Fonctions de calcul de Pu d'Puff! : pures (aucune base de données, aucun HTML, aucune heure système).
+ * Testées par tests/run.php (plan, section 11.8). Toute règle de chiffres vit ici.
+ *
+ * Conventions :
+ *  - jour logique : chaîne 'Y-m-d';
+ *  - heures du jour : minutes depuis minuit (360 = 6 h);
+ *  - argent : cents entiers. Le coût d'une cigarette n'est jamais stocké arrondi : on garde (prix en cents, nombre).
+ */
+
+/* ===================== Arrondis ===================== */
+
+/** Division entière arrondie au plus proche, demi en s'éloignant de zéro (25 / 2 = 13, -25 / 2 = -13). Exacte, sans virgule flottante. */
+function arrondi_div(int $num, int $den): int
+{
+    if ($den <= 0) throw new InvalidArgumentException('Dénominateur nul ou négatif.');
+    $signe = $num < 0 ? -1 : 1;
+    return $signe * intdiv(2 * abs($num) + $den, 2 * $den);
+}
+
+/** Arrondi au plus proche d'un nombre à virgule, demi vers le haut (12,5 donne 13). */
+function arrondi(float $x): int
+{
+    return (int)round($x, 0, PHP_ROUND_HALF_UP);
+}
+
+/* ===================== Dates et jour logique (plan 3.1) ===================== */
+
+function utc(): DateTimeZone
+{
+    static $z = null;
+    return $z ??= new DateTimeZone('UTC');
+}
+
+/** Ajoute $n jours à une date 'Y-m-d' (calcul en UTC à midi : aucun effet des changements d'heure). */
+function jour_ajoute(string $jour, int $n): string
+{
+    return (new DateTimeImmutable($jour . ' 12:00:00', utc()))->modify(($n >= 0 ? '+' : '') . $n . ' day')->format('Y-m-d');
+}
+
+/** Nombre de jours de $a à $b (positif si $b est après $a). */
+function jours_entre(string $a, string $b): int
+{
+    $da = new DateTimeImmutable($a . ' 12:00:00', utc());
+    $db = new DateTimeImmutable($b . ' 12:00:00', utc());
+    return (int)round(($db->getTimestamp() - $da->getTimestamp()) / 86400);
+}
+
+/** Vrai si la chaîne est une date valide 'Y-m-d'. */
+function date_valide(string $j): bool
+{
+    $d = DateTimeImmutable::createFromFormat('!Y-m-d', $j, utc());
+    return $d !== false && $d->format('Y-m-d') === $j;
+}
+
+/**
+ * Jour logique d'un instant : date locale de (heure locale moins l'heure de changement de journée).
+ * Calcul sur l'heure affichée au mur : 3 h 59 compte dans la veille, 4 h 00 dans le jour même, même un jour de changement d'heure.
+ */
+function jour_logique(int $ts, string $tz, int $coupure): string
+{
+    $d = (new DateTimeImmutable('@' . $ts))->setTimezone(new DateTimeZone($tz));
+    $min = (int)$d->format('G') * 60 + (int)$d->format('i');
+    $date = $d->format('Y-m-d');
+    return $min < $coupure ? jour_ajoute($date, -1) : $date;
+}
+
+/**
+ * Jour logique avec l'historique des réglages (fuseau, coupure). Un changement vaut à partir de sa date d'effet.
+ * $hist : liste triée par effet croissant de ['effet' => 'Y-m-d' ou '' (depuis toujours), 'tz' => ..., 'coupure' => minutes].
+ */
+function jour_logique_hist(int $ts, array $hist): string
+{
+    if ($hist === []) throw new InvalidArgumentException('Historique des fuseaux vide.');
+    for ($i = count($hist) - 1; $i >= 0; $i--) {
+        $h = $hist[$i];
+        $j = jour_logique($ts, (string)$h['tz'], (int)$h['coupure']);
+        if ($i === 0 || $h['effet'] === '' || $j >= $h['effet']) return $j;
+    }
+    return jour_logique($ts, (string)$hist[0]['tz'], (int)$hist[0]['coupure']);
+}
+
+/** Réglages (fuseau, coupure) en vigueur pour un jour logique donné. */
+function fuseau_du_jour(string $jour, array $hist): array
+{
+    $r = $hist[0];
+    foreach ($hist as $h) if ($h['effet'] === '' || $h['effet'] <= $jour) $r = $h;
+    return $r;
+}
+
+/** Instant (UTC, secondes) d'une heure locale d'un jour logique. Les minutes peuvent dépasser 1440 (le lendemain). */
+function instant_local(string $jour, int $minutes, string $tz): int
+{
+    $j = jour_ajoute($jour, intdiv($minutes, 1440));
+    $m = $minutes % 1440;
+    return (new DateTimeImmutable($j . ' 00:00:00', new DateTimeZone($tz)))->setTime(intdiv($m, 60), $m % 60)->getTimestamp();
+}
+
+/** Début (UTC) d'un jour logique : la date à l'heure de coupure, avec les réglages de ce jour-là. */
+function debut_jour(string $jour, array $hist): int
+{
+    $f = fuseau_du_jour($jour, $hist);
+    return instant_local($jour, (int)$f['coupure'], (string)$f['tz']);
+}
+
+/** Fin (UTC, exclue) d'un jour logique : le début du suivant. */
+function fin_jour(string $jour, array $hist): int
+{
+    return debut_jour(jour_ajoute($jour, 1), $hist);
+}
+
+/** Durée réelle d'un jour logique en heures (23 ou 25 aux changements d'heure). */
+function duree_jour_heures(string $jour, array $hist): float
+{
+    return (fin_jour($jour, $hist) - debut_jour($jour, $hist)) / 3600;
+}
+
+/** Durée d'éveil en minutes. Un coucher avant le lever (1 h) est le lendemain. */
+function eveil_minutes(int $lever, int $coucher): int
+{
+    $d = $coucher - $lever;
+    return $d <= 0 ? $d + 1440 : $d;
+}
+
+/** Contraintes de l'Administration (plan 3.1). Retourne un message d'erreur ou null. */
+function probleme_horaire(int $lever, int $coucher, int $coupure): ?string
+{
+    if ($lever < 0 || $lever >= 1440 || $coucher < 0 || $coucher >= 1440 || $coupure < 0 || $coupure >= 1440) return 'Heure invalide.';
+    if ($lever < $coupure) return 'L\'heure de lever doit être égale ou après l\'heure de changement de journée.';
+    // Coucher dans la même journée logique : entre le lever et la coupure du lendemain
+    $c = $coucher <= $lever ? $coucher + 1440 : $coucher;
+    if ($c >= $coupure + 1440) return 'L\'heure de coucher doit être avant le changement de journée suivant.';
+    return null;
+}
+
+/* ===================== Méthodes de réduction (plan 4) ===================== */
+
+const METHODES = ['0', 'A', 'B', 'C', 'D', 'F', 'G', 'H'];
+
+/** Méthode 0 : objectif fixe. */
+function permis_0(array $p, int $k): int
+{
+    return max(0, (int)$p['max']);
+}
+
+/** Méthode A (et G, son préréglage avec N = 7) : moins une tous les N jours. */
+function permis_a(array $p, int $k): int
+{
+    $n = max(1, (int)$p['n']);
+    return max((int)$p['palier'], (int)$p['depart'] - intdiv($k, $n));
+}
+
+/** Méthode B : pourcentage par semaine, à partir de la valeur de départ non arrondie, baisse d'au moins 1. */
+function permis_b(array $p, int $k): int
+{
+    $depart = (int)$p['depart'];
+    $palier = (int)$p['palier'];
+    $x = (float)$p['x'];
+    $v = $depart;
+    $s = intdiv($k, 7);
+    for ($i = 1; $i <= $s && $v > $palier; $i++) {
+        $v = max($palier, min($v - 1, arrondi($depart * ((1 - $x / 100) ** $i))));
+    }
+    return max($palier, $v);
+}
+
+/** Méthode C : date cible. $p : d0 (permis du jour d'activation), cible, t (jours jusqu'à la date cible, 1 ou plus). */
+function permis_c(array $p, int $k): int
+{
+    $d0 = (int)$p['d0'];
+    $cible = (int)$p['cible'];
+    $t = max(1, (int)$p['t']);
+    if ($k >= $t) return $cible;
+    return max($cible, arrondi_div($d0 * $t - ($d0 - $cible) * $k, $t));
+}
+
+/** Méthode C : la date cible doit être après aujourd'hui. Retourne T ou null si refusée. */
+function t_methode_c(string $aujourdhui, string $dateCible): ?int
+{
+    if (!date_valide($dateCible)) return null;
+    $t = jours_entre($aujourdhui, $dateCible);
+    return $t >= 1 ? $t : null;
+}
+
+/** Méthode D : intervalle de départ proposé = plancher(éveil / (permis moins 1)). */
+function intervalle_depart_d(int $eveil, int $permis): int
+{
+    return $permis <= 1 ? $eveil : intdiv($eveil, $permis - 1);
+}
+
+/** Méthode D : intervalle du jour. Il arrête de grandir quand le palier est atteint. */
+function intervalle_d(array $p, int $k, int $eveil): int
+{
+    $i = min((int)$p['max_int'], (int)$p['depart'] + (int)$p['ajout'] * $k);
+    $palier = max(1, (int)$p['palier']);
+    if ($palier > 1) $i = min($i, intdiv($eveil, $palier - 1));
+    return max(1, $i);
+}
+
+/** Méthode D : permis = max(palier, plancher(éveil / intervalle) + 1). */
+function permis_d(array $p, int $k, int $eveil): int
+{
+    return max(max(1, (int)$p['palier']), intdiv($eveil, intervalle_d($p, $k, $eveil)) + 1);
+}
+
+/** Méthode D : heure (UTC) de la prochaine permise. La première de la journée est permise au lever. */
+function prochaine_permise_d(?int $derniereAujourdhui, int $intervalleMin, int $leverTs): int
+{
+    if ($derniereAujourdhui === null) return $leverTs;
+    return max($leverTs, $derniereAujourdhui + $intervalleMin * 60);
+}
+
+/** Méthode F : permis = max(palier, départ moins plancher(k / N)), départ = somme des quantités des moments. */
+function permis_f(array $p, int $k, int $depart): int
+{
+    $n = max(1, (int)$p['n']);
+    return max((int)$p['palier'], $depart - intdiv($k, $n));
+}
+
+/**
+ * Méthode F : ce qui reste permis par moment. On retire une cigarette à la fois au moment le plus facile
+ * qui en a encore (difficulté croissante, puis ordre d'affichage). $moments : [['id','quantite','difficulte','ordre']].
+ * Retourne [id => restant].
+ */
+function moments_restants(array $moments, int $retires): array
+{
+    $r = [];
+    foreach ($moments as $m) $r[(int)$m['id']] = max(0, (int)$m['quantite']);
+    $ord = $moments;
+    usort($ord, fn($a, $b) => [(int)$a['difficulte'], (int)$a['ordre'], (int)$a['id']] <=> [(int)$b['difficulte'], (int)$b['ordre'], (int)$b['id']]);
+    foreach ($ord as $m) {
+        if ($retires <= 0) break;
+        $id = (int)$m['id'];
+        $t = min($r[$id], $retires);
+        $r[$id] -= $t;
+        $retires -= $t;
+    }
+    return $r;
+}
+
+/**
+ * Méthode H : budget de cartouche. $reste : reste au matin. $jr : jours restants (date cible moins le jour).
+ * $dernier : permis du dernier jour de la période, utilisé quand la date cible est dépassée.
+ */
+function permis_h(int $reste, int $jr, int $plafond, ?int $dernier = null): int
+{
+    if ($reste <= 0) return 0;
+    if ($jr <= 0) return max(0, min($dernier ?? $plafond, $reste, $plafond));
+    return max(0, min($plafond, intdiv($reste, $jr)));
+}
+
+/** Permis d'un jour actif selon la méthode. $ctx : eveil, depart_f, h (reste, jr, plafond, dernier) selon le cas. */
+function permis_methode(string $m, array $p, int $k, array $ctx): int
+{
+    return match ($m) {
+        '0' => permis_0($p, $k),
+        'A' => permis_a($p, $k),
+        'G' => permis_a(['n' => 7] + $p, $k),
+        'B' => permis_b($p, $k),
+        'C' => permis_c($p, $k),
+        'D' => permis_d($p, $k, (int)$ctx['eveil']),
+        'F' => permis_f($p, $k, (int)$ctx['depart_f']),
+        'H' => isset($ctx['h']) && is_array($ctx['h'])
+            ? permis_h((int)$ctx['h']['reste'], (int)$ctx['h']['jr'], (int)$ctx['h']['plafond'], isset($ctx['h']['dernier']) ? (int)$ctx['h']['dernier'] : null)
+            : (int)($ctx['h_defaut'] ?? 0),
+        default => throw new InvalidArgumentException('Méthode inconnue : ' . $m),
+    };
+}
+
+/** Palier sous lequel la méthode ne descend pas (null pour H et 0). */
+function palier_methode(string $m, array $p): ?int
+{
+    return match ($m) {
+        'A', 'G', 'B', 'F' => (int)$p['palier'],
+        'C' => (int)$p['cible'],
+        'D' => max(1, (int)$p['palier']),
+        default => null,
+    };
+}
+
+/**
+ * Ligne d'un jour du plan (plan 3.2 à 3.5 et 4.10).
+ * $act : activation en vigueur ['id', 'methode', 'params'].
+ * $prec : ligne de la veille ['permises', 'k', 'hist_id', 'pause', 'prolongation'] ou null.
+ * $pause, $prolong : ce jour est un jour de pause ou de prolongation (k n'avance pas, le permis reste celui du dernier jour actif).
+ * Retourne ['permises', 'k'].
+ */
+function ligne_jour(array $act, ?array $prec, bool $pause, bool $prolong, array $ctx): array
+{
+    $meme = $prec !== null && (int)$prec['hist_id'] === (int)$act['id'];
+    if (!$meme) {
+        $k = 0;
+    } else {
+        $precActif = !(int)$prec['pause'] && !(int)$prec['prolongation'];
+        $k = (int)$prec['k'] + ($precActif ? 1 : 0);
+    }
+    if (($pause || $prolong) && $prec !== null) {
+        return ['permises' => (int)$prec['permises'], 'k' => $k];
+    }
+    $perm = permis_methode((string)$act['methode'], (array)$act['params'], $k, $ctx);
+    // Le permis ne remonte jamais d'un jour à l'autre dans une même méthode, sauf sous H (le lousse est voulu)
+    if ($meme && $act['methode'] !== 'H') $perm = min($perm, (int)$prec['permises']);
+    return ['permises' => max(0, $perm), 'k' => $k];
+}
+
+/**
+ * Aperçu du calendrier avant activation (plan 3.5) : jusqu'au palier final ou 120 jours, le plus court des deux.
+ * Pour H : la période en cours si on fume exactement le permis chaque jour ($ctx['h'] : reste, jr, plafond).
+ * Retourne [['jour', 'permises', 'intervalle' (D seulement)]].
+ */
+function apercu(string $methode, array $p, string $debut, array $ctx, int $max = 120): array
+{
+    $out = [];
+    if ($methode === 'H') {
+        $h = $ctx['h'];
+        $reste = (int)$h['reste'];
+        $jr = (int)$h['jr'];
+        for ($i = 0; $i < $max && $jr - $i > 0; $i++) {
+            $perm = permis_h($reste, $jr - $i, (int)$h['plafond']);
+            $out[] = ['jour' => jour_ajoute($debut, $i), 'permises' => $perm];
+            $reste -= $perm;
+        }
+        return $out;
+    }
+    $palier = palier_methode($methode, $p);
+    $prec = null;
+    for ($k = 0; $k < $max; $k++) {
+        $perm = permis_methode($methode, $p, $k, $ctx);
+        if ($prec !== null) $perm = min($perm, $prec);
+        $ligne = ['jour' => jour_ajoute($debut, $k), 'permises' => $perm];
+        if ($methode === 'D') $ligne['intervalle'] = intervalle_d($p, $k, (int)$ctx['eveil']);
+        $out[] = $ligne;
+        $prec = $perm;
+        if ($methode === '0' || ($palier !== null && $perm <= $palier)) break;
+    }
+    return $out;
+}
+
+/** Date cible affichée de la méthode C : activation + T + jours de pause ou de prolongation. */
+function date_cible_c(string $activation, int $t, int $joursInactifs): string
+{
+    return jour_ajoute($activation, $t + $joursInactifs);
+}
+
+/* ===================== Horaire planifié (plan 4.6) ===================== */
+
+/** Heures prévues (minutes depuis minuit, modulo 24 h) pour n cigarettes entre le lever et le coucher. */
+function horaire_planifie(int $n, int $lever, int $coucher): array
+{
+    if ($n <= 0) return [];
+    if ($n === 1) return [$lever];
+    $e = eveil_minutes($lever, $coucher);
+    $h = [];
+    for ($i = 0; $i < $n; $i++) $h[] = ($lever + arrondi_div($i * $e, $n - 1)) % 1440;
+    return $h;
+}
+
+/** Prochaine heure libre : chaque cigarette notée consomme la plus ancienne heure encore libre. Null s'il n'en reste pas. */
+function prochaine_heure(array $heures, int $fumees): ?int
+{
+    return $heures[$fumees] ?? null;
+}
+
+/* ===================== Cartouche et méthode H (plan 4.9, 6.5) ===================== */
+
+/** Date cible d'une période : jour 1 + durée + jours de pause. */
+function date_cible_periode(string $jour1, int $duree, int $joursPause): string
+{
+    return jour_ajoute($jour1, $duree + $joursPause);
+}
+
+/**
+ * Décompte de cartouche pour l'écran. $fumees : toutes les cigarettes de la période jusqu'à maintenant.
+ * Retourne reste, date cible, jours restants et N par jour (null si la date est atteinte).
+ */
+function decompte(int $budget, int $fumees, string $jour1, int $duree, int $joursPause, string $aujourdhui): array
+{
+    $cible = date_cible_periode($jour1, $duree, $joursPause);
+    $reste = $budget - $fumees;
+    $jr = jours_entre($aujourdhui, $cible);
+    return [
+        'reste' => $reste,
+        'cible' => $cible,
+        'jours' => $jr,
+        'par_jour' => $jr > 0 ? max(0, intdiv(max(0, $reste), $jr)) : null,
+        'depasse' => $jr <= 0 ? -$jr : 0,
+    ];
+}
+
+/** Budget et durée d'une nouvelle période : quantité × format. */
+function nouvelle_periode(int $nbParFormat, int $quantite, int $dureeBase): array
+{
+    $q = max(1, $quantite);
+    return ['budget' => $nbParFormat * $q, 'duree' => $dureeBase * $q];
+}
+
+/* ===================== Argent (plan 6) ===================== */
+
+/** Montant de n cigarettes au coût (prix en cents / nombre de cigarettes de l'achat), arrondi au cent. */
+function montant(int $n, int $prixCents, int $nbCigs): int
+{
+    return $nbCigs <= 0 ? 0 : arrondi_div($n * $prixCents, $nbCigs);
+}
+
+/**
+ * Coût par cigarette d'un jour : le dernier achat fait ce jour-là ou avant, sinon le prix de cartouche en vigueur.
+ * $achats : [['jour', 'id', 'prix_cents' (total payé), 'nb' (cigarettes de l'achat)]]. $prix : [['effet', 'prix_cents']] croissant.
+ * Retourne ['prix' => cents, 'nb' => cigarettes].
+ */
+function cout_du_jour(string $jour, array $achats, array $prix, int $nbCartouche): array
+{
+    $best = null;
+    foreach ($achats as $a) {
+        if ($a['jour'] > $jour || (int)$a['nb'] <= 0) continue;
+        if ($best === null || [$a['jour'], (int)$a['id']] > [$best['jour'], (int)$best['id']]) $best = $a;
+    }
+    if ($best !== null) return ['prix' => (int)$best['prix_cents'], 'nb' => (int)$best['nb']];
+    $p = null;
+    foreach ($prix as $x) if ($x['effet'] <= $jour) $p = $x;
+    if ($p === null && $prix !== []) $p = $prix[0];
+    return ['prix' => $p === null ? 0 : (int)$p['prix_cents'], 'nb' => max(1, $nbCartouche)];
+}
+
+/** Dépensé et sauvé d'une journée (sauvé peut être négatif). */
+function argent_jour(int $fumees, int $reference, int $prix, int $nb): array
+{
+    return ['depense' => montant($fumees, $prix, $nb), 'sauve' => montant($reference - $fumees, $prix, $nb)];
+}
+
+/** Format d'un montant en cents : « 1 314,00 $ », « moins 1,20 $ ». */
+function argent(int $cents): string
+{
+    $s = number_format(abs($cents) / 100, 2, ',', "\u{202F}") . "\u{00A0}$";
+    return $cents < 0 ? 'moins ' . $s : $s;
+}
+
+/** Moyenne des $fenetre dernières valeurs (moins s'il n'y en a pas assez, au moins 1). Null si aucune. */
+function moyenne_fenetre(array $vals, int $fenetre): ?float
+{
+    $vals = array_values($vals);
+    if ($vals === []) return null;
+    $f = array_slice($vals, -max(1, $fenetre));
+    return array_sum($f) / count($f);
+}
+
+/** Durée d'une cartouche au rythme moyen, une décimale. Null : durée indéfinie (moyenne à 0 ou aucune donnée). */
+function duree_cartouche(int $nbCartouche, ?float $moyenne): ?float
+{
+    if ($moyenne === null || $moyenne <= 0) return null;
+    return round($nbCartouche / $moyenne, 1);
+}
+
+/** Cible de durée d'une cartouche = nombre par cartouche / permis (null si permis à 0). */
+function cible_duree_cartouche(int $nbCartouche, int $permis): ?float
+{
+    return $permis <= 0 ? null : round($nbCartouche / $permis, 1);
+}
+
+/** Projection : moyenne du sauvé par jour × 365 pour l'année, année / 12 pour le mois (cents). */
+function projection(array $sauves, int $fenetre): ?array
+{
+    $m = moyenne_fenetre($sauves, $fenetre);
+    if ($m === null) return null;
+    $jour = (int)round($m);
+    $annee = (int)round($m * 365);
+    return ['jour' => $jour, 'annee' => $annee, 'mois' => arrondi_div($annee, 12)];
+}
+
+/** Stock estimé : achetées moins fumées depuis le premier achat, plus les ajustements, jamais sous 0. */
+function stock_estime(int $achetees, int $fumeesDepuis, int $ajustements): int
+{
+    return max(0, $achetees - $fumeesDepuis + $ajustements);
+}
+
+/* ===================== Séries et badges (plan 8) ===================== */
+
+/** Série : jours terminés de suite (en partant du plus récent) où fumées ≤ permises. $jours chronologiques. */
+function serie(array $jours): int
+{
+    $n = 0;
+    for ($i = count($jours) - 1; $i >= 0; $i--) {
+        if ((int)$jours[$i]['fumees'] > (int)$jours[$i]['permises']) break;
+        $n++;
+    }
+    return $n;
+}
+
+/** Plus longue série. */
+function meilleure_serie(array $jours): int
+{
+    $best = 0; $cur = 0;
+    foreach ($jours as $j) {
+        $cur = (int)$j['fumees'] <= (int)$j['permises'] ? $cur + 1 : 0;
+        $best = max($best, $cur);
+    }
+    return $best;
+}
+
+/**
+ * Badges atteints. $jours : jours terminés chronologiques ['jour', 'fumees', 'permises', 'sauve'].
+ * $defs : [['id', 'type', 'seuil']] ; types : serie, cartouche, sauve, palier, zero.
+ * Retourne [id => jour où il est atteint].
+ */
+function badges_atteints(array $jours, array $defs, int $nbCartouche, ?int $permisDepart): array
+{
+    $out = [];
+    foreach ($defs as $d) {
+        $id = (int)$d['id'];
+        $seuil = (int)$d['seuil'];
+        $quand = null;
+        switch ($d['type']) {
+            case 'serie':
+                $cur = 0;
+                foreach ($jours as $j) {
+                    $cur = (int)$j['fumees'] <= (int)$j['permises'] ? $cur + 1 : 0;
+                    if ($seuil > 0 && $cur >= $seuil) { $quand = $j['jour']; break; }
+                }
+                break;
+            case 'cartouche':
+                $n = count($jours);
+                for ($i = $seuil - 1; $seuil > 0 && $i < $n; $i++) {
+                    $tot = 0;
+                    for ($x = $i - $seuil + 1; $x <= $i; $x++) $tot += (int)$jours[$x]['fumees'];
+                    if ($tot <= $nbCartouche) { $quand = $jours[$i]['jour']; break; }
+                }
+                break;
+            case 'sauve':
+                $tot = 0;
+                foreach ($jours as $j) {
+                    $tot += (int)$j['sauve'];
+                    if ($tot >= $seuil) { $quand = $j['jour']; break; }
+                }
+                break;
+            case 'palier':
+                foreach ($jours as $j) {
+                    if ($permisDepart !== null && (int)$j['permises'] < $permisDepart) { $quand = $j['jour']; break; }
+                }
+                break;
+            case 'zero':
+                foreach ($jours as $j) if ((int)$j['fumees'] === 0) { $quand = $j['jour']; break; }
+                break;
+        }
+        if ($quand !== null) $out[$id] = $quand;
+    }
+    return $out;
+}
+
+/** Écart : jour terminé où fumées > permises. */
+function est_ecart(int $fumees, int $permises): bool
+{
+    return $fumees > $permises;
+}
+
+/* ===================== Saisie ===================== */
+
+/** Identifiant d'événement créé sur le téléphone (UUID). */
+function uuid_valide(string $u): bool
+{
+    return (bool)preg_match('~^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$~', $u);
+}
+
+/** Heure retenue pour un événement : celle du téléphone, ramenée à celle du serveur si elle est dans le futur. */
+function heure_evenement(int $tsTelephone, int $tsServeur): int
+{
+    return min($tsTelephone, $tsServeur);
+}
+
+/** Prix tapé (« 16,25 », « 120 $ », « 1 024,95 ») en cents. Null si vide, false si invalide. */
+function prix_en_cents(mixed $s): int|false|null
+{
+    $t = trim((string)$s);
+    if ($t === '') return null;
+    $t = str_replace(['$', ' ', "\u{00A0}", "\u{202F}"], '', $t);
+    $t = str_replace(',', '.', $t);
+    if (!preg_match('~^(\d{1,6})(?:\.(\d{1,2}))?$~', $t, $m)) return false;
+    return (int)$m[1] * 100 + (int)str_pad($m[2] ?? '0', 2, '0');
+}
+
+/** « 06:30 » en minutes depuis minuit, null si invalide. */
+function hm_en_minutes(string $s): ?int
+{
+    if (!preg_match('~^([01]?\d|2[0-3])[:h]([0-5]\d)$~', trim($s), $m)) return null;
+    return (int)$m[1] * 60 + (int)$m[2];
+}
+
+/** Minutes depuis minuit en « 6 h 30 ». */
+function minutes_hm(int $m): string
+{
+    $m = (($m % 1440) + 1440) % 1440;
+    return intdiv($m, 60) . ' h ' . str_pad((string)($m % 60), 2, '0', STR_PAD_LEFT);
+}

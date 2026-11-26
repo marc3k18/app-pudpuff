@@ -1,0 +1,374 @@
+<?php
+declare(strict_types=1);
+/*
+ * Essais des chiffres de Pu d'Puff! (plan 11.8), sans cadriciel. Lancé par bin/verifier.sh.
+ * Usage : php tests/run.php   (code de sortie 1 s'il y a un échec).
+ * Partie 1 : fonctions pures de src/calc.php.
+ * Partie 2 : scénarios complets sur une base d'essai jetable « pudpuff_test » (root seulement), recréée à chaque fois.
+ *            La base réelle « pudpuff » n'est jamais touchée.
+ */
+if (PHP_SAPI !== 'cli') exit;
+require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../src/donnees.php';
+
+$cas = 0; $echecs = 0; $section = '';
+function verifie(string $nom, bool $ok, mixed $vu = null): void
+{
+    global $cas, $echecs, $section;
+    $cas++;
+    if (!$ok) { $echecs++; echo "  ÉCHEC [$section] $nom" . ($vu !== null ? ' (obtenu : ' . json_encode($vu, JSON_UNESCAPED_UNICODE) . ')' : '') . "\n"; }
+}
+function egal(string $nom, mixed $attendu, mixed $vu): void { verifie($nom, $attendu === $vu, $vu); }
+function section(string $s): void { global $section; $section = $s; }
+
+$H = [['effet' => '', 'tz' => 'America/Toronto', 'coupure' => 240]];
+/** Instant UTC d'une heure locale de Toronto, « 2026-12-01 09:00 ». */
+function t(string $local): int { return (new DateTimeImmutable($local, new DateTimeZone('America/Toronto')))->getTimestamp(); }
+
+/* ======================= 1. Tableaux de la section 0 ======================= */
+section('1. section 0');
+egal('coût par cigarette 120 $ / 200 = 0,60 $', 60, montant(1, 12000, 200));
+egal('avant : 20 par jour = 12,00 $', 1200, montant(20, 12000, 200));
+egal('avant : une cartouche aux 10,0 jours', 10.0, duree_cartouche(200, 20.0));
+egal('objectif : 14 par jour = 8,40 $', 840, montant(14, 12000, 200));
+egal('objectif : une cartouche aux 14,3 jours', 14.3, cible_duree_cartouche(200, 14));
+egal('économie par jour 6 × 0,60 = 3,60 $', 360, argent_jour(14, 20, 12000, 200)['sauve']);
+$p = projection([360, 360, 360, 360, 360, 360, 360], 7);
+egal('économie par année 1 314,00 $', 131400, $p['annee']);
+egal('économie par mois 109,50 $', 10950, $p['mois']);
+egal('jour à 22 : moins 1,20 $', -120, argent_jour(22, 20, 12000, 200)['sauve']);
+egal('paquet 16,25 $ / 25 = 0,65 $', 65, montant(1, 1625, 25));
+egal('paquet : jour à 14 = 9,10 $ dépensés', 910, argent_jour(14, 20, 1625, 25)['depense']);
+egal('paquet : jour à 14 = 3,90 $ sauvés', 390, argent_jour(14, 20, 1625, 25)['sauve']);
+egal('prix tapé 16,25', 1625, prix_en_cents('16,25'));
+egal('prix tapé 120 $', 12000, prix_en_cents('120 $'));
+egal('prix tapé invalide', false, prix_en_cents('-3'));
+egal('affichage moins 1,20 $', "moins 1,20\u{00A0}$", argent(-120));
+egal('affichage 1 314,00 $', "1\u{202F}314,00\u{00A0}$", argent(131400));
+// Méthode H, tableau de la section 0
+egal('H jour 1 : 200 / 14 = 14', 14, permis_h(200, 14, 20));
+egal('H jour 2 : 182 / 13 = 14', 14, permis_h(182, 13, 20));
+egal('H jour 3 : 162 / 12 = 13', 13, permis_h(162, 12, 20));
+egal('H jour 4 : 154 / 11 = 14', 14, permis_h(154, 11, 20));
+egal('H lousse : 185 / 11 = 16', 16, permis_h(200 - 15, 11, 20));
+egal('H plafond à 20', 20, permis_h(400, 10, 20));
+
+/* ======================= 2. Jour logique ======================= */
+section('2. jour logique');
+egal('3 h 59 compte dans la veille', '2026-12-01', jour_logique(t('2026-12-02 03:59'), 'America/Toronto', 240));
+egal('4 h 00 compte dans le jour même', '2026-12-02', jour_logique(t('2026-12-02 04:00'), 'America/Toronto', 240));
+egal('jour de mars à 23 heures (jour logique du 7, qui contient 2 h le 8)', 23.0, duree_jour_heures('2026-03-07', $H));
+egal('jour de novembre à 25 heures (jour logique du 31 oct.)', 25.0, duree_jour_heures('2026-10-31', $H));
+egal('jour ordinaire à 24 heures', 24.0, duree_jour_heures('2026-11-02', $H));
+egal('mars : 3 h 30 (heure avancée) compte dans la veille', '2026-03-07', jour_logique(t('2026-03-08 03:30'), 'America/Toronto', 240));
+egal('novembre : 1 h 30 (deuxième fois) compte dans la veille', '2026-10-31', jour_logique(t('2026-11-01 01:30 EST'), 'America/Toronto', 240));
+$H2 = [['effet' => '', 'tz' => 'America/Toronto', 'coupure' => 240], ['effet' => '2026-12-10', 'tz' => 'America/Toronto', 'coupure' => 300]];
+egal('coupure changée : avant la date d\'effet, l\'ancienne coupure (4 h 30 le 9 déc.)', '2026-12-09', jour_logique_hist(t('2026-12-09 04:30'), $H2));
+egal('coupure changée : le jour d\'effet à 4 h 30 compte encore avec l\'ancienne', '2026-12-10', jour_logique_hist(t('2026-12-10 04:30'), $H2));
+egal('coupure changée : le 11 déc. à 4 h 30 compte dans la veille (5 h)', '2026-12-10', jour_logique_hist(t('2026-12-11 04:30'), $H2));
+egal('coupure changée : le 11 déc. à 5 h 00 compte dans le jour', '2026-12-11', jour_logique_hist(t('2026-12-11 05:00'), $H2));
+egal('lever avant la coupure refusé', true, probleme_horaire(180, 1320, 240) !== null);
+egal('coucher à 1 h accepté', null, probleme_horaire(360, 60, 240));
+egal('coucher après la coupure suivante refusé', true, probleme_horaire(360, 300, 240) !== null);
+egal('lever 6 h, coucher 22 h : 960 min', 960, eveil_minutes(360, 1320));
+
+/* ======================= 3. Méthode A ======================= */
+section('3. méthode A');
+$pa = ['depart' => 14, 'n' => 3, 'palier' => 10];
+$att = [14, 14, 14, 13, 13, 13, 12, 12, 12, 11, 11, 11, 10, 10, 10, 10, 10, 10, 10, 10];
+$vu = []; for ($k = 0; $k < 20; $k++) $vu[] = permis_a($pa, $k);
+egal('départ 14, N = 3, palier 10, 20 jours', $att, $vu);
+
+/* ======================= 4. Méthode B ======================= */
+section('4. méthode B');
+$vu = []; for ($s = 0; $s <= 12; $s++) $vu[] = permis_b(['depart' => 14, 'x' => 10, 'palier' => 0], 7 * $s);
+egal('départ 14, 10 %, 12 semaines', [14, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1], $vu);
+egal('jours 0 à 6 de la semaine 1 restent à 14', 14, permis_b(['depart' => 14, 'x' => 10, 'palier' => 0], 6));
+$vu = []; for ($s = 0; $s <= 5; $s++) $vu[] = permis_b(['depart' => 4, 'x' => 10, 'palier' => 0], 7 * $s);
+egal('départ 4 : baisse d\'au moins 1 par semaine', [4, 3, 2, 1, 0, 0], $vu);
+egal('palier respecté', 10, permis_b(['depart' => 14, 'x' => 10, 'palier' => 10], 7 * 12));
+
+/* ======================= 5. Méthode C ======================= */
+section('5. méthode C');
+$pc = ['d0' => 14, 'cible' => 10, 't' => 30];
+$vu = []; for ($k = 0; $k <= 35; $k++) $vu[] = permis_c($pc, $k);
+egal('C k = 0 : 14', 14, $vu[0]);
+egal('C k = 7 : 13', 13, $vu[7]);
+egal('C k = 15 : 12', 12, $vu[15]);
+egal('C k = 30 : 10', 10, $vu[30]);
+egal('C après la date : 10', 10, $vu[35]);
+$monte = false; for ($k = 1; $k <= 35; $k++) if ($vu[$k] > $vu[$k - 1]) $monte = true;
+egal('C ne remonte jamais', false, $monte);
+egal('date d\'aujourd\'hui refusée', null, t_methode_c('2026-12-01', '2026-12-01'));
+egal('date passée refusée', null, t_methode_c('2026-12-01', '2026-11-20'));
+egal('date de demain : T = 1', 1, t_methode_c('2026-12-01', '2026-12-02'));
+egal('30 jours : T = 30', 30, t_methode_c('2026-12-01', '2026-12-31'));
+
+/* ======================= 6. Méthode D ======================= */
+section('6. méthode D');
+egal('intervalle de départ : 960 / 13 = 73 min', 73, intervalle_depart_d(960, 14));
+$pd = ['depart' => 73, 'ajout' => 5, 'max_int' => 240, 'palier' => 10];
+egal('k = 0 : 73 min, 14 permises', [73, 14], [intervalle_d($pd, 0, 960), permis_d($pd, 0, 960)]);
+egal('k = 1 : 78 min, 13', [78, 13], [intervalle_d($pd, 1, 960), permis_d($pd, 1, 960)]);
+egal('k = 2 : 83 min, 12', [83, 12], [intervalle_d($pd, 2, 960), permis_d($pd, 2, 960)]);
+egal('k = 3 : 88 min, 11', [88, 11], [intervalle_d($pd, 3, 960), permis_d($pd, 3, 960)]);
+egal('k = 4 : 93 min, 11', [93, 11], [intervalle_d($pd, 4, 960), permis_d($pd, 4, 960)]);
+egal('k = 5 : 98 min, 10', [98, 10], [intervalle_d($pd, 5, 960), permis_d($pd, 5, 960)]);
+egal('palier atteint : l\'intervalle arrête de grandir (106 min)', [106, 10], [intervalle_d($pd, 20, 960), permis_d($pd, 20, 960)]);
+egal('intervalle maximal 240', 240, intervalle_d(['depart' => 73, 'ajout' => 5, 'max_int' => 240, 'palier' => 1], 100, 960));
+egal('palier 1 avec 240 min : 5 permises', 5, permis_d(['depart' => 73, 'ajout' => 5, 'max_int' => 240, 'palier' => 1], 100, 960));
+$lev = t('2026-12-01 06:00');
+egal('première permise au lever', $lev, prochaine_permise_d(null, 73, $lev));
+egal('prochaine = dernière + intervalle', t('2026-12-01 09:13'), prochaine_permise_d(t('2026-12-01 08:00'), 73, $lev));
+
+/* ======================= 7. Méthode F ======================= */
+section('7. méthode F');
+$mo = [['id' => 1, 'quantite' => 2, 'difficulte' => 1, 'ordre' => 2], ['id' => 2, 'quantite' => 1, 'difficulte' => 1, 'ordre' => 1], ['id' => 3, 'quantite' => 3, 'difficulte' => 3, 'ordre' => 3]];
+egal('égalité de difficulté : l\'ordre d\'affichage décide', [1 => 2, 2 => 0, 3 => 3], moments_restants($mo, 1));
+egal('moment épuisé : on passe au suivant de même difficulté', [1 => 1, 2 => 0, 3 => 3], moments_restants($mo, 2));
+egal('puis au plus facile suivant', [1 => 0, 2 => 0, 3 => 2], moments_restants($mo, 4));
+egal('départ = somme des quantités (6), N = 2', 5, permis_f(['n' => 2, 'palier' => 4], 2, 6));
+egal('palier atteint', 4, permis_f(['n' => 2, 'palier' => 4], 20, 6));
+
+/* ======================= 8. Méthode G ======================= */
+section('8. méthode G');
+$pg = ['depart' => 14, 'palier' => 10];
+$diff = false;
+for ($k = 0; $k < 60; $k++) if (permis_methode('G', $pg, $k, []) !== permis_a($pg + ['n' => 7], $k)) $diff = true;
+egal('G = A avec N = 7 sur 60 jours', false, $diff);
+egal('G : 14 la première semaine, 13 la deuxième', [14, 14, 13], [permis_methode('G', $pg, 0, []), permis_methode('G', $pg, 6, []), permis_methode('G', $pg, 7, [])]);
+
+/* ======================= 9. Horaire planifié ======================= */
+section('9. horaire planifié');
+egal('n = 0 : aucun horaire', [], horaire_planifie(0, 360, 1320));
+egal('n = 1 : au lever', [360], horaire_planifie(1, 360, 1320));
+egal('n = 2 : lever et coucher', [360, 1320], horaire_planifie(2, 360, 1320));
+$h14 = horaire_planifie(14, 360, 1320);
+egal('n = 14 : 14 heures', 14, count($h14));
+egal('n = 14 : 6 h 00, 7 h 14, 8 h 28', [360, 434, 508], array_slice($h14, 0, 3));
+egal('n = 14 : la dernière à 22 h', 1320, $h14[13]);
+egal('prochaine heure après 2 fumées', 508, prochaine_heure($h14, 2));
+egal('plus d\'heure libre après 14', null, prochaine_heure($h14, 14));
+
+/* ======================= 10. Pause et prolongation ======================= */
+section('10. pause et prolongation');
+$actC = ['id' => 5, 'methode' => 'C', 'params' => $pc];
+$j0 = ligne_jour($actC, null, false, false, []);
+$j1 = ligne_jour($actC, ['permises' => $j0['permises'], 'k' => $j0['k'], 'hist_id' => 5, 'pause' => 0, 'prolongation' => 0], false, false, []);
+$j2 = ligne_jour($actC, ['permises' => 14, 'k' => 1, 'hist_id' => 5, 'pause' => 0, 'prolongation' => 0], true, false, []);
+$j3 = ligne_jour($actC, ['permises' => $j2['permises'], 'k' => $j2['k'], 'hist_id' => 5, 'pause' => 1, 'prolongation' => 0], false, true, []);
+$j4 = ligne_jour($actC, ['permises' => $j3['permises'], 'k' => $j3['k'], 'hist_id' => 5, 'pause' => 0, 'prolongation' => 1], false, false, []);
+egal('k : 0, 1, puis gelé pendant pause et prolongation, puis 2', [0, 1, 2, 2, 2], [$j0['k'], $j1['k'], $j2['k'], $j3['k'], $j4['k']]);
+egal('le permis reste celui du dernier jour actif pendant la pause', $j1['permises'], $j2['permises']);
+egal('k n\'avance pas : après pause et prolongation, k = 2 comme sans elles', permis_c($pc, 2), $j4['permises']);
+egal('date cible de C repoussée de 2 jours', '2027-01-02', date_cible_c('2026-12-01', 30, 2));
+egal('période H : date cible repoussée par la pause', '2026-12-17', date_cible_periode('2026-12-01', 14, 2));
+
+/* ======================= 12. Zéro permis et jour sans saisie ======================= */
+section('12. zéro');
+egal('horaire à 0', [], horaire_planifie(0, 360, 1320));
+egal('cible de durée avec 0 permis : indéfinie', null, cible_duree_cartouche(200, 0));
+egal('durée au rythme 0 : indéfinie', null, duree_cartouche(200, 0.0));
+egal('moyenne sans données', null, moyenne_fenetre([], 7));
+egal('montant sur 0 cigarette par achat', 0, montant(5, 12000, 0));
+egal('jour sans saisie : sauvé complet', 1200, argent_jour(0, 20, 12000, 200)['sauve']);
+egal('décompte à la date cible : pas de division', null, decompte(200, 50, '2026-12-01', 14, 0, '2026-12-15')['par_jour']);
+egal('permis 0 : ligne de méthode 0 à 0', 0, ligne_jour(['id' => 1, 'methode' => '0', 'params' => ['max' => 0]], null, false, false, [])['permises']);
+egal('fenêtre plus courte que 7', 2.0, moyenne_fenetre([1, 3], 7));
+
+/* ======================= 13. Coût par cigarette (fonction) ======================= */
+section('13. coût');
+$prixH = [['effet' => '2000-01-01', 'prix_cents' => 12000]];
+egal('sans achat : prix de cartouche', ['prix' => 12000, 'nb' => 200], cout_du_jour('2026-12-01', [], $prixH, 200));
+$ach = [['id' => 1, 'jour' => '2026-12-02', 'prix_cents' => 12500, 'nb' => 200]];
+egal('après une cartouche', ['prix' => 12500, 'nb' => 200], cout_du_jour('2026-12-03', $ach, $prixH, 200));
+egal('la veille de l\'achat : encore le prix de cartouche', ['prix' => 12000, 'nb' => 200], cout_du_jour('2026-12-01', $ach, $prixH, 200));
+$ach[] = ['id' => 2, 'jour' => '2026-12-05', 'prix_cents' => 1625, 'nb' => 25];
+egal('après un paquet simple', ['prix' => 1625, 'nb' => 25], cout_du_jour('2026-12-05', $ach, $prixH, 200));
+$ach[] = ['id' => 3, 'jour' => '2026-12-07', 'prix_cents' => 12500, 'nb' => 200];
+egal('retour à la cartouche', ['prix' => 12500, 'nb' => 200], cout_du_jour('2026-12-08', $ach, $prixH, 200));
+egal('historique du prix de cartouche', ['prix' => 13000, 'nb' => 200], cout_du_jour('2027-02-01', [], [['effet' => '2000-01-01', 'prix_cents' => 12000], ['effet' => '2027-01-01', 'prix_cents' => 13000]], 200));
+
+/* ======================= 16. H (fonctions) ======================= */
+section('16. H');
+egal('reste à 0 avant la date cible : 0', 0, permis_h(0, 5, 20));
+egal('reste négatif : 0', 0, permis_h(-4, 5, 20));
+egal('date cible dépassée : permis du dernier jour', 12, permis_h(30, 0, 20, 12));
+egal('date cible dépassée : jamais plus que le reste', 5, permis_h(5, -3, 20, 12));
+egal('deux cartouches : budget et durée doublés', ['budget' => 400, 'duree' => 28], nouvelle_periode(200, 2, 14));
+$ap = apercu('H', [], '2026-12-01', ['h' => ['reste' => 200, 'jr' => 14, 'plafond' => 20]]);
+egal('aperçu H : 14 jours', 14, count($ap));
+egal('aperçu H : total ≤ 200', true, array_sum(array_column($ap, 'permises')) <= 200);
+$h = ligne_jour(['id' => 9, 'methode' => 'H', 'params' => []], ['permises' => 13, 'k' => 3, 'hist_id' => 9, 'pause' => 0, 'prolongation' => 0], false, false, ['h' => ['reste' => 154, 'jr' => 11, 'plafond' => 20]]);
+egal('H peut remonter d\'un jour à l\'autre (13 puis 14)', 14, $h['permises']);
+
+section('divers');
+egal('arrondi demi vers le haut 12,5', 13, arrondi(12.5));
+egal('arrondi_div 25 / 2', 13, arrondi_div(25, 2));
+egal('séries', [2, 3], [serie([['fumees' => 15, 'permises' => 14], ['fumees' => 14, 'permises' => 14], ['fumees' => 3, 'permises' => 14]]), meilleure_serie([['fumees' => 1, 'permises' => 14], ['fumees' => 1, 'permises' => 14], ['fumees' => 1, 'permises' => 14], ['fumees' => 20, 'permises' => 14]])]);
+$jb = []; for ($i = 1; $i <= 14; $i++) $jb[] = ['jour' => sprintf('2026-12-%02d', $i), 'fumees' => 14, 'permises' => 14, 'sauve' => 360];
+$bd = badges_atteints($jb, [['id' => 1, 'type' => 'serie', 'seuil' => 7], ['id' => 2, 'type' => 'cartouche', 'seuil' => 14], ['id' => 3, 'type' => 'sauve', 'seuil' => 10000], ['id' => 4, 'type' => 'zero', 'seuil' => 0]], 200, 14);
+egal('badges : 7 jours le 7, cartouche le 14, pas 100 $, pas de zéro', [1 => '2026-12-07', 2 => '2026-12-14'], $bd);
+egal('uuid valide', true, uuid_valide('0b9a7d0e-4c1f-4f6e-9a1b-2c3d4e5f6a7b'));
+egal('heure future ramenée à l\'heure du serveur', 100, heure_evenement(200, 100));
+
+/* ======================= Partie 2 : scénarios sur base d'essai ======================= */
+$racine = function_exists('posix_geteuid') && posix_geteuid() === 0;
+if (!$racine) {
+    echo "  (essais sur base sautés : il faut lancer en root pour créer la base jetable pudpuff_test)\n";
+} else {
+    $sqlDir = __DIR__ . '/../db';
+    $root = new PDO('mysql:unix_socket=/run/mysqld/mysqld.sock;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $refaire = function () use ($root, $sqlDir): void {
+        $root->exec('DROP DATABASE IF EXISTS pudpuff_test');
+        $root->exec('CREATE DATABASE pudpuff_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+        foreach (['schema.sql', 'depart.sql'] as $f) {
+            $out = []; $rc = 0;
+            exec('mariadb pudpuff_test < ' . escapeshellarg($sqlDir . '/' . $f) . ' 2>&1', $out, $rc);
+            if ($rc !== 0) throw new RuntimeException("$f : " . implode(' ', $out));
+        }
+        $p = new PDO('mysql:unix_socket=/run/mysqld/mysqld.sock;dbname=pudpuff_test;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
+        $p->exec("SET time_zone = '+00:00'");
+        $GLOBALS['PUDPUFF_PDO'] = $p;
+        reglages_oublier();
+        fuseaux_oublier();
+    };
+    $a = fn(string $local) => $GLOBALS['PUDPUFF_NOW'] = t($local);
+    $fumer = function (string $local, int $n) use ($a): void {
+        $a($local);
+        for ($i = 0; $i < $n; $i++) noter_cigarette(uuid_v4(), t($local) + $i);
+    };
+    $perm = fn(string $j) => (int)(ligne_plan($j)['permises'] ?? -1);
+
+    try {
+        /* ---------- Scénario H : tableau, rattrapage, doublon, achat en cours de journée ---------- */
+        $refaire();
+        section('16. H sur base');
+        $a('2026-12-01 09:00');
+        demarrer_suivi('2026-12-01');
+        activer_methode('H', [], false, '2026-12-01');
+        noter_achat(3, 1, 12000, '2026-12-01');
+        assurer_plan();
+        egal('jour 1 : 14', 14, $perm('2026-12-01'));
+        $fumer('2026-12-01 10:00', 18);
+        $a('2026-12-02 09:00'); assurer_plan();
+        egal('jour 2 : reste 182, 14', 14, $perm('2026-12-02'));
+        $fumer('2026-12-02 10:00', 20);
+        $a('2026-12-03 09:00'); assurer_plan();
+        egal('jour 3 : reste 162, 13', 13, $perm('2026-12-03'));
+        $fumer('2026-12-03 10:00', 8);
+        $a('2026-12-04 09:00'); assurer_plan();
+        egal('jour 4 : reste 154, 14', 14, $perm('2026-12-04'));
+        egal('aucun écart proposé sous H', 0, (int)q('SELECT COUNT(*) FROM ecarts')->fetchColumn());
+
+        section('14. rattrapage');
+        $a('2026-12-07 09:00'); assurer_plan();
+        egal('3 jours sans accès : lignes créées dans l\'ordre', ['2026-12-05', '2026-12-06', '2026-12-07'], array_column(q("SELECT jour FROM plan_jours WHERE jour > '2026-12-04' ORDER BY jour")->fetchAll(), 'jour'));
+        egal('journées passées figées', 6, (int)q('SELECT COUNT(*) FROM plan_jours WHERE termine = 1')->fetchColumn());
+        egal('jour 5 sans saisie : 154 / 10 = 15', 15, $perm('2026-12-05'));
+
+        section('15. doublon');
+        $u = uuid_v4();
+        $r1 = noter_cigarette($u, t('2026-12-07 10:00'));
+        $r2 = noter_cigarette($u, t('2026-12-07 10:00'));
+        egal('même événement envoyé deux fois : une seule ligne', 1, (int)q('SELECT COUNT(*) FROM cigarettes WHERE uuid = ?', [$u])->fetchColumn());
+        egal('le renvoi est reconnu', [true, false], [$r1['nouveau'], $r2['nouveau']]);
+        $u2 = uuid_v4();
+        noter_envie($u2, t('2026-12-07 10:05'), 'bouton', 'resistee');
+        noter_envie($u2, t('2026-12-07 10:05'), 'bouton', 'resistee');
+        egal('envie envoyée deux fois : une seule ligne', 1, (int)q('SELECT COUNT(*) FROM envies WHERE uuid = ?', [$u2])->fetchColumn());
+
+        section('16. H sur base');
+        $a('2026-12-07 11:00');
+        $avant = $perm('2026-12-07');
+        noter_achat(1, 1, 1625, '2026-12-07');
+        egal('paquet simple : budget de la période inchangé', 200, (int)periode_pour('2026-12-07')['budget']);
+        egal('paquet simple : permis du jour inchangé', $avant, $perm('2026-12-07'));
+        egal('paquet simple : coût du jour suit le dernier achat', ['prix' => 1625, 'nb' => 25], cout_jour('2026-12-07'));
+        noter_achat(3, 1, 12000, '2026-12-07');
+        egal('nouvelle cartouche d\'avance : ancienne période fermée', 1, (int)q('SELECT COUNT(*) FROM periodes_cartouche WHERE ferme_le IS NOT NULL')->fetchColumn());
+        egal('nouvelle cartouche : rien de reporté (budget 200)', 200, (int)periode_pour('2026-12-07')['budget']);
+        egal('achat noté en cours de journée : permis recalculé (200 / 14)', 14, $perm('2026-12-07'));
+        $dc = decompte_courant();
+        egal('décompte : la cigarette de ce matin compte dans la nouvelle période (jour 1 au complet)', 199, $dc['reste']);
+        demarrer_pause(2);
+        $a('2026-12-09 09:00'); assurer_plan();
+        egal('pause : jours 8 et 9 en pause', [1, 1], [(int)ligne_plan('2026-12-08')['pause'], (int)ligne_plan('2026-12-09')['pause']]);
+        egal('pause : permis gelé au dernier jour actif', 14, $perm('2026-12-09'));
+        egal('pause : date cible repoussée de 2 jours', '2026-12-23', decompte_courant()['cible']);
+        $a('2026-12-10 09:00'); assurer_plan();
+        egal('après la pause : 199 / 13 = 15', 15, $perm('2026-12-10'));
+        $fumer('2026-12-10 10:00', 199);
+        $a('2026-12-11 09:00'); assurer_plan();
+        egal('reste à 0 avant la date cible : 0', 0, $perm('2026-12-11'));
+        $a('2026-12-24 09:00'); assurer_plan();
+        egal('date cible dépassée : permis du dernier jour, jamais plus que le reste (0)', 0, $perm('2026-12-24'));
+
+        /* ---------- Scénario méthode 0 : décompte, changement de méthode, coûts, achat à date passée, écart ---------- */
+        $refaire();
+        section('17. décompte sous 0');
+        $a('2026-11-01 09:00');
+        demarrer_suivi('2026-11-01');
+        assurer_plan();
+        egal('méthode 0 au départ, 14 par jour (200 / 14)', ['0', 14], [ligne_plan('2026-11-01')['methode'], $perm('2026-11-01')]);
+        egal('sans achat : prix de cartouche de l\'Administration', ['prix' => 12000, 'nb' => 200], cout_jour('2026-11-01'));
+        egal('aucune période : pas de décompte', null, decompte_courant());
+        noter_achat(3, 1, 12000, '2026-11-01');
+        $fumer('2026-11-01 10:00', 3);
+        $dc = decompte_courant();
+        egal('décompte affiché : 197, cible le 15 nov., 14 par jour', [197, '2026-11-15', 14], [$dc['reste'], $dc['cible'], $dc['par_jour']]);
+        egal('le décompte ne change pas le permis sous 0', 14, $perm('2026-11-01'));
+
+        section('11. changement de méthode');
+        activer_methode('A', ['depart' => 14, 'n' => 3, 'palier' => 10], false);
+        egal('effet le lendemain : aujourd\'hui reste en méthode 0', ['0', 14], [ligne_plan('2026-11-01')['methode'], $perm('2026-11-01')]);
+        $fumer('2026-11-02 10:00', 15);
+        assurer_plan();
+        egal('le lendemain : méthode A, k = 0', ['A', 0, 14], [ligne_plan('2026-11-02')['methode'], (int)ligne_plan('2026-11-02')['k'], $perm('2026-11-02')]);
+        egal('le passé ne change pas', ['0', 14], [ligne_plan('2026-11-01')['methode'], $perm('2026-11-01')]);
+
+        section('13. coût sur base');
+        $a('2026-11-03 09:00');
+        noter_achat(1, 1, 1625, '2026-11-03');
+        $a('2026-11-04 09:00');
+        noter_achat(3, 1, 12500, '2026-11-04');
+        $a('2026-11-05 09:00'); assurer_plan();
+        egal('jour du paquet figé à 16,25 $ / 25', [1625, 25], [(int)ligne_plan('2026-11-03')['prix_cents'], (int)ligne_plan('2026-11-03')['nb_cigs']]);
+        egal('retour à la cartouche figé', [12500, 200], [(int)ligne_plan('2026-11-04')['prix_cents'], (int)ligne_plan('2026-11-04')['nb_cigs']]);
+        $eff = effet_achat_passe('2026-11-02', 1700, 25);
+        egal('achat à date passée : seule la journée du 2 nov. est touchée', ['2026-11-02'], array_column($eff, 'jour'));
+        egal('achat à date passée : sauvé avant (5 × 0,60) et après (5 × 0,68)', [300, 340], [$eff[0]['avant'], $eff[0]['apres']]);
+        noter_achat(1, 1, 1700, '2026-11-02');
+        egal('après confirmation : journée recalculée', [1700, 25], [(int)ligne_plan('2026-11-02')['prix_cents'], (int)ligne_plan('2026-11-02')['nb_cigs']]);
+        egal('les autres journées ne changent pas', [12000, 200], [(int)ligne_plan('2026-11-01')['prix_cents'], (int)ligne_plan('2026-11-01')['nb_cigs']]);
+
+        section('4.10 écart');
+        egal('15 fumées pour 14 : écart noté', 1, (int)q("SELECT COUNT(*) FROM ecarts WHERE jour = '2026-11-02'")->fetchColumn());
+        decider_ecart('2026-11-02', 'rester');
+        // décision prise le 3 : prolongation les 4, 5 et 6 (déjà créés jusqu'au 5 : pas de recalcul du passé)
+        $a('2026-11-07 09:00'); assurer_plan();
+        egal('prolongation : le 6 est un jour de prolongation', 1, (int)ligne_plan('2026-11-06')['prolongation']);
+        egal('prolongation : k gelé', (int)ligne_plan('2026-11-05')['k'] + 1, (int)ligne_plan('2026-11-06')['k']);
+
+        section('12. jour sans saisie');
+        $jt = array_column(jours_termines(), null, 'jour');
+        egal('jour sans saisie (4 nov.) : 0 fumée, sauvé complet', [0, 1250], [$jt['2026-11-04']['fumees'], $jt['2026-11-04']['sauve']]);
+        egal('badge premier jour sans cigarette', 1, (int)q("SELECT COUNT(*) FROM badges_obtenus b JOIN badges d ON d.id = b.badge_id WHERE d.type = 'zero'")->fetchColumn());
+
+        section('11. méthode C sur base');
+        $a('2026-11-07 10:00');
+        $t = t_methode_c(aujourdhui(), '2026-11-12');
+        activer_methode('C', ['d0' => $perm('2026-11-07'), 'cible' => 10, 't' => $t], false);
+        $a('2026-11-08 09:00'); assurer_plan();
+        egal('C activée le lendemain, sans remontée', true, $perm('2026-11-08') <= $perm('2026-11-07'));
+        $GLOBALS['PUDPUFF_PDO'] = null;
+        unset($GLOBALS['PUDPUFF_NOW']);
+    } catch (Throwable $ex) {
+        verifie('scénario sur base : ' . $ex->getMessage() . ' (' . basename($ex->getFile()) . ':' . $ex->getLine() . ')', false);
+    } finally {
+        $root->exec('DROP DATABASE IF EXISTS pudpuff_test');
+    }
+}
+
+if ($echecs) { echo "$echecs échec(s) sur $cas essais.\n"; exit(1); }
+echo "$cas essais, tous réussis.\n";
