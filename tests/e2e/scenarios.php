@@ -304,3 +304,13 @@ contient('en fixe : « J\'en ai fumé une »', 'id="b-fume"', $m[1] ?? '');
 contient('en fixe : « J\'ai une envie »', 'id="b-envie"', $m[1] ?? '');
 absent('« J\'ai résisté » et « plus tôt » sont dans la page, pas en fixe', 'b-resiste', $m[1] ?? '');
 verifie('argent de la semaine dans l\'état (jours terminés)', isset($e['argent']['semaine_cents']) && is_int($e['argent']['semaine_cents']), $e['argent'] ?? null);
+
+/* ---------- R25 : célébrer une étape ---------- */
+section('R25');
+$b1 = (int)val("SELECT id FROM badges WHERE type = 'zero' LIMIT 1");
+sql('DELETE FROM badges_obtenus WHERE badge_id = ?', [$b1]);
+sql("INSERT INTO badges_obtenus (badge_id, jour) VALUES (?, '2026-12-09')", [$b1]);
+[, , $h] = get('/');
+contient('étape forcée dans la base d\'essai : la carte s\'affiche', 'Nouvelle étape : Premier jour sans cigarette', $h);
+absent('une seule fois', 'Nouvelle étape : Premier jour sans cigarette', get('/')[2]);
+egal('marquée vue', 1, (int)val('SELECT vu FROM badges_obtenus WHERE badge_id = ?', [$b1]));

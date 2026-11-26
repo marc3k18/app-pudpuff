@@ -185,6 +185,7 @@ if ($chemin === '/') {
     // R04 : hier sans aucune saisie, sans dépendre des notifications (pas deux fois si ?bilan= vise le même jour)
     $hier = jour_ajoute(aujourdhui(), -1);
     if ($hier !== $bilan && $hier >= date_depart()) $cartes .= carte_zero($hier);
+    $cartes .= cartes_etapes();
     $p = pause_en_cours();
     if ($p) {
         $cartes .= '<section class="carte carte-pause"><p>' . ((string)$p['debut'] > aujourdhui() ? 'Pause prévue à partir de demain' : 'Pause en cours')
@@ -225,6 +226,25 @@ if ($chemin === '/') {
         . '</div></div></div>'
         . dialogues();
     page(APP_NOM, $corps, '/');
+}
+
+/**
+ * R25 : une carte par étape obtenue et pas encore vue, avec une phrase du contexte qui va avec, puis marquée vue.
+ * Une page chargée en arrière-plan la marque vue aussi : la liste complète reste dans Suivi.
+ */
+function cartes_etapes(): string
+{
+    $nouv = q('SELECT b.id, b.type, b.nom, b.description FROM badges_obtenus o JOIN badges b ON b.id = o.badge_id WHERE o.vu = 0 ORDER BY o.jour, b.ordre, b.id')->fetchAll();
+    if (!$nouv) return '';
+    $ctx = ['serie' => 'serie', 'cartouche' => 'cartouche', 'periode' => 'cartouche', 'palier' => 'palier', 'baisse' => 'palier'];
+    $h = '';
+    foreach ($nouv as $b) {
+        $phr = isset($ctx[$b['type']]) ? q('SELECT texte FROM phrases WHERE contexte = ? AND actif = 1 ORDER BY id', [$ctx[$b['type']]])->fetchAll() : [];
+        $p = $phr ? (string)$phr[(int)$b['id'] % count($phr)]['texte'] : '';
+        $h .= '<section class="carte carte-etape"><h2>Nouvelle étape : ' . e($b['nom']) . '</h2><p>' . e($b['description']) . '</p>' . ($p !== '' ? '<p class="petit">' . e($p) . '</p>' : '') . '</section>';
+        q('UPDATE badges_obtenus SET vu = 1 WHERE badge_id = ?', [$b['id']]);
+    }
+    return $h;
 }
 
 /** Carte « rien de noté, c'est bien zéro? » pour un jour sans cigarette pas encore confirmé (plan 5.4, R04). Vide sinon. */
