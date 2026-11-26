@@ -292,6 +292,8 @@ legend { font-weight: 700; margin-bottom: .5rem; font-size: 1.1rem; }
 .chiffres-cles { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; margin: 1rem 0 0; }
 .chiffres-cles dt { color: var(--texte-2); font-size: .9rem; }
 .chiffres-cles dd { margin: 0; font-size: 1.6rem; font-weight: 780; font-stretch: 80%; font-variant-numeric: tabular-nums; }
+/* La précision sous un chiffre clé reste en petit (essai dans Chrome : elle prenait la taille du chiffre) */
+.chiffres-cles dd.petit { font-size: .85rem; font-weight: 400; font-stretch: 100%; color: var(--texte-2); }
 .graph { width: 100%; height: auto; display: block; }
 .graph .b { fill: var(--filtre); }
 .graph .b-trop { fill: url(#hachures); }
