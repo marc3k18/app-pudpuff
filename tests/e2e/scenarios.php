@@ -469,3 +469,17 @@ try { sql('DELETE FROM declencheurs WHERE id = ?', [$d42]); } catch (PDOExceptio
 verifie('une suppression interdite est refusée par la base', $refus);
 sql('UPDATE cigarettes SET declencheur_id = ? WHERE id = ?', [$anc42, $c42]);
 sql('DELETE FROM declencheurs WHERE id = ?', [$d42]);
+
+/* ---------- R44 : déconnexion qui efface le téléphone ---------- */
+section('R44');
+[, , $h] = get('/plus');
+contient('formulaire de déconnexion avec l\'avertissement de file', 'id="deco-reste" role="alert" hidden', $h);
+contient('le message parle des notifications', 'arrête ses notifications', $h);
+$r = post('/deconnexion');
+egal('l\'en-tête efface le cache et le stockage du téléphone', '"cache", "storage"', $r[1]['clear-site-data'][0] ?? null);
+egal('retour à la connexion', '/connexion?sortie=1', lieu($r));
+[, , $h] = get('/connexion?sortie=1');
+contient('message de confirmation avec les notifications', 'Les notifications de cet appareil sont arrêtées', $h);
+[$code] = get('/');
+egal('déconnecté : l\'accueil redirige', 302, $code);
+connexion();

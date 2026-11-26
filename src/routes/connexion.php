@@ -36,7 +36,8 @@ if ($chemin === '/connexion') {
     }
     $existe = (bool)q('SELECT 1 FROM comptes LIMIT 1')->fetchColumn();
     $corps = '<section class="accueil-connexion">' . logo(200, 'logo-grand')
-        . '<h1 class="visuel-cache">' . e(APP_NOM) . '</h1>';
+        . '<h1 class="visuel-cache">' . e(APP_NOM) . '</h1>'
+        . (($_GET['sortie'] ?? '') === '1' ? '<p class="flash" role="status">Tu es déconnecté. Les données de ce téléphone sont effacées. Les notifications de cet appareil sont arrêtées : réactive-les dans Plus après ta prochaine connexion.</p>' : '');
     if (!$existe) {
         $corps .= '<p>Le compte n\'est pas encore créé. Sur le serveur, lance <code>php /var/www/pudpuff/bin/lien-acces.php</code> et ouvre le lien qu\'il donne.</p>';
     } else {
@@ -114,5 +115,7 @@ if (preg_match('~^/acces/([A-Za-z0-9_-]+)$~', $chemin, $m)) {
 if ($post && $chemin === '/deconnexion') {
     $_SESSION = [];
     session_destroy();
-    redirect('/connexion');
+    // R44 : le téléphone efface sa copie (page du jour en cache, état, file d'attente, service worker)
+    header('Clear-Site-Data: "cache", "storage"');
+    redirect('/connexion?sortie=1');
 }

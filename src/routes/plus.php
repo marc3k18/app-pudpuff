@@ -11,7 +11,10 @@ if ($chemin === '/plus') {
     ];
     $h = '<section class="bloc"><h1>Plus</h1><ul class="menu">';
     foreach ($liens as [$href, $ic, $t, $s]) $h .= '<li><a href="' . $href . '">' . icone($ic) . '<span><strong>' . e($t) . '</strong><small>' . e($s) . '</small></span></a></li>';
-    $h .= '</ul>' . form('/deconnexion', '<button type="submit" class="lien">' . icone('sortir', 18) . ' Me déconnecter</button>')
+    // R44 : avant de sortir, la file d'attente est envoyée; s'il en reste, on le dit et on demande
+    $h .= '</ul>' . '<form method="post" action="/deconnexion" class="form" id="f-deconnexion"><button type="submit" class="lien">' . icone('sortir', 18) . ' Me déconnecter</button>'
+        . '<p class="petit">Efface aussi les données gardées sur ce téléphone et arrête ses notifications.</p>'
+        . '<div class="carte" id="deco-reste" role="alert" hidden><p id="deco-texte"></p><div class="rangee"><button type="button" class="btn" id="deco-rester">Rester connecté</button><button type="submit" class="btn secondaire" id="deco-quand-meme">Me déconnecter quand même</button></div></div></form>'
         . '<p class="petit"><a href="/plus/changements">Nouveautés de la version ' . e(APP_VERSION) . '</a></p></section>';
     page('Plus', $h, '/plus');
 }

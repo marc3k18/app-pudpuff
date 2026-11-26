@@ -130,6 +130,43 @@ document.addEventListener('click', (ev) => {
   sortie.textContent = z.dataset.e + ' : ' + z.dataset.v + (z.dataset.l ? ' (objectif ' + z.dataset.l + ')' : '');
 });
 
+// ---------- Déconnexion (R44) : envoyer la file d'attente d'abord; s'il en reste, demander ----------
+(() => {
+  const f = $('#f-deconnexion');
+  if (!f) return;
+  let confirme = false;
+  const lireFile = () => new Promise((ok) => {
+    let r;
+    try { r = indexedDB.open('pudpuff', 1); } catch (_) { ok([]); return; }
+    r.onupgradeneeded = () => r.result.createObjectStore('file', { keyPath: 'ordre', autoIncrement: true });
+    r.onerror = () => ok([]);
+    r.onsuccess = () => {
+      const db = r.result;
+      const out = [];
+      const c = db.transaction('file', 'readwrite').objectStore('file').openCursor();
+      c.onsuccess = () => { const k = c.result; if (k) { out.push(k.value); k.continue(); } else ok({ db, out }); };
+      c.onerror = () => ok([]);
+    };
+  });
+  $('#deco-quand-meme').addEventListener('click', () => { confirme = true; });
+  $('#deco-rester').addEventListener('click', () => { $('#deco-reste').hidden = true; });
+  f.addEventListener('submit', async (ev) => {
+    if (confirme) return;
+    ev.preventDefault();
+    let reste = 0;
+    const lu = await lireFile();
+    if (lu && lu.out && lu.out.length) {
+      try {
+        await postJson('/api/evenements', { evenements: lu.out });
+        await new Promise((ok) => { const t = lu.db.transaction('file', 'readwrite'); lu.out.forEach((x) => t.objectStore('file').delete(x.ordre)); t.oncomplete = ok; t.onerror = ok; });
+      } catch (_) { reste = lu.out.length; }
+    }
+    if (!reste) { confirme = true; f.submit(); return; }
+    $('#deco-texte').textContent = 'Il reste ' + plur(reste, 'saisie pas encore envoyée', 'saisies pas encore envoyées') + '. Me déconnecter quand même? Elles seraient perdues.';
+    $('#deco-reste').hidden = false;
+  });
+})();
+
 // ---------- Achats : prix prérempli selon le format et la quantité ----------
 (() => {
   const f = $('.form-achat');
