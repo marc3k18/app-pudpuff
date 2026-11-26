@@ -260,17 +260,22 @@ if ($chemin === '/') {
  */
 function cartes_etapes(): string
 {
-    $nouv = q('SELECT b.id, b.type, b.nom, b.description FROM badges_obtenus o JOIN badges b ON b.id = o.badge_id WHERE o.vu = 0 ORDER BY o.jour, b.ordre, b.id')->fetchAll();
+    $nouv = q('SELECT b.id, b.type, b.nom, b.description, b.seuil FROM badges_obtenus o JOIN badges b ON b.id = o.badge_id WHERE o.vu = 0 ORDER BY o.jour, b.ordre, b.id')->fetchAll();
     if (!$nouv) return '';
-    $ctx = ['serie' => 'serie', 'cartouche' => 'cartouche', 'periode' => 'cartouche', 'palier' => 'palier', 'baisse' => 'palier'];
-    $h = '';
-    foreach ($nouv as $b) {
-        $phr = isset($ctx[$b['type']]) ? q('SELECT texte FROM phrases WHERE contexte = ? AND actif = 1 ORDER BY id', [$ctx[$b['type']]])->fetchAll() : [];
-        $p = $phr ? (string)$phr[(int)$b['id'] % count($phr)]['texte'] : '';
-        $h .= '<section class="carte carte-etape"><h2>Nouvelle étape : ' . e($b['nom']) . '</h2><p>' . e($b['description']) . '</p>' . ($p !== '' ? '<p class="petit">' . e($p) . '</p>' : '') . '</section>';
-        q('UPDATE badges_obtenus SET vu = 1 WHERE badge_id = ?', [$b['id']]);
+    q('UPDATE badges_obtenus SET vu = 1 WHERE vu = 0');
+    // Plusieurs étapes d'un coup : une seule carte courte, pour que le compteur reste dans le premier écran (essai à 360 x 640)
+    if (count($nouv) > 1) {
+        return '<section class="carte carte-etape"><h2>' . count($nouv) . ' nouvelles étapes</h2><ul class="liste-simple">'
+            . implode('', array_map(fn($b) => '<li>' . e($b['nom']) . '</li>', $nouv)) . '</ul><p><a href="/suivi#etapes">Les voir dans Suivi</a></p></section>';
     }
-    return $h;
+    $b = $nouv[0];
+    // Une phrase du même thème; pas de phrase de série pour une étape d'un seul jour (elle parlerait de « plusieurs jours »)
+    $ctx = ['serie' => 'serie', 'cartouche' => 'cartouche', 'periode' => 'cartouche', 'palier' => 'palier', 'baisse' => 'palier'];
+    $c = $ctx[$b['type']] ?? null;
+    if ($c === 'serie' && (int)$b['seuil'] < 2) $c = null;
+    $phr = $c ? q('SELECT texte FROM phrases WHERE contexte = ? AND actif = 1 ORDER BY id', [$c])->fetchAll() : [];
+    $p = $phr ? (string)$phr[(int)$b['id'] % count($phr)]['texte'] : '';
+    return '<section class="carte carte-etape"><h2>Nouvelle étape : ' . e($b['nom']) . '</h2><p>' . e($b['description']) . '</p>' . ($p !== '' ? '<p class="petit">' . e($p) . '</p>' : '') . '</section>';
 }
 
 /** Carte « rien de noté, c'est bien zéro? » pour un jour sans cigarette pas encore confirmé (plan 5.4, R04). Vide sinon. */

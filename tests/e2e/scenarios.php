@@ -309,6 +309,7 @@ verifie('argent de la semaine dans l\'état (jours terminés)', isset($e['argent
 section('R25');
 $b1 = (int)val("SELECT id FROM badges WHERE type = 'zero' LIMIT 1");
 sql('DELETE FROM badges_obtenus WHERE badge_id = ?', [$b1]);
+sql('UPDATE badges_obtenus SET vu = 1');
 sql("INSERT INTO badges_obtenus (badge_id, jour) VALUES (?, '2026-12-09')", [$b1]);
 [, , $h] = get('/');
 contient('étape forcée dans la base d\'essai : la carte s\'affiche', 'Nouvelle étape : Premier jour sans cigarette', $h);
@@ -529,3 +530,14 @@ foreach ($tables41 as $t) {
 verifie('chaque CSV est identique à l\'ancienne façon (' . $vus . ' tables)', $pareil && $vus === $z->numFiles, $z->numFiles);
 $z->close();
 unlink($fz);
+
+/* ---------- R25 (correction après l'essai dans Chrome) : plusieurs étapes d'un coup, une seule carte ---------- */
+section('R25 bis');
+$deux = array_map('intval', array_column(sql("SELECT id FROM badges WHERE type IN ('zero', 'serie') ORDER BY id LIMIT 2"), 'id'));
+sql('DELETE FROM badges_obtenus WHERE badge_id IN (' . implode(',', $deux) . ')');
+foreach ($deux as $bx) sql("INSERT INTO badges_obtenus (badge_id, jour) VALUES (?, '2026-12-09')", [$bx]);
+[, , $h] = get('/');
+contient('deux étapes : une seule carte qui les nomme', '2 nouvelles étapes</h2>', $h);
+absent('pas de carte par étape', 'Nouvelle étape :', $h);
+contient('lien vers les étapes dans Suivi', 'href="/suivi#etapes"', $h);
+egal('toutes marquées vues', 0, (int)val('SELECT COUNT(*) FROM badges_obtenus WHERE vu = 0'));

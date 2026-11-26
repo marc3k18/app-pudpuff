@@ -140,7 +140,7 @@ if ($chemin === '/suivi') {
     $h .= '</section>';
 
     $b = q('SELECT b.id, b.nom, b.description, o.jour FROM badges b LEFT JOIN badges_obtenus o ON o.badge_id = b.id WHERE b.actif = 1 OR o.badge_id IS NOT NULL ORDER BY b.ordre, b.id')->fetchAll();
-    $h .= '<section class="bloc"><h2>Étapes</h2><ul class="badges">';
+    $h .= '<section class="bloc" id="etapes"><h2>Étapes</h2><ul class="badges">';
     foreach ($b as $x) {
         $h .= '<li class="' . ($x['jour'] ? 'obtenu' : '') . '"><strong>' . e($x['nom']) . '</strong><span>' . e($x['description']) . '</span>'
             . ($x['jour'] ? '<em>Obtenu le ' . e(date_fr((string)$x['jour'])) . '</em>' : '') . '</li>';
