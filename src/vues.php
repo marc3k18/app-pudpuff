@@ -6,7 +6,7 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 17;
+const VERSION_CSS = 18;
 const VERSION_JS = 9;
 
 function entetes_securite(): void
@@ -76,11 +76,15 @@ function page(string $titre, string $corps, string $actif = '', array $opts = []
     $v = e(icones_version());
     header('Content-Type: text/html; charset=utf-8');
     entetes_securite();
-    echo '<!doctype html><html lang="fr-CA"><head><meta charset="utf-8">'
+    // R37 : thème forcé par un attribut; sans attribut, le CSS suit le téléphone
+    $theme = reglage('theme');
+    $theme = in_array($theme, ['sombre', 'clair'], true) ? $theme : '';
+    $couleurs = ['sombre' => '#0d0c10', 'clair' => '#f4f0e2'];
+    echo '<!doctype html><html lang="fr-CA"' . ($theme !== '' ? ' data-theme="' . $theme . '"' : '') . '><head><meta charset="utf-8">'
         . '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
         . '<title>' . e($titre === APP_NOM ? APP_NOM : $titre . ' : ' . APP_NOM) . '</title>'
         . '<link rel="manifest" href="/manifest.webmanifest?v=' . $v . '">'
-        . '<meta name="theme-color" content="#0d0c10" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f4f0e2" media="(prefers-color-scheme: light)">'
+        . ($theme !== '' ? '<meta name="theme-color" content="' . $couleurs[$theme] . '">' : '<meta name="theme-color" content="#0d0c10" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f4f0e2" media="(prefers-color-scheme: light)">')
         . '<link rel="icon" href="/favicon-48.png?v=' . $v . '" type="image/png"><link rel="apple-touch-icon" href="/apple-180.png?v=' . $v . '">'
         . '<link rel="preload" href="/bricolage.ttf" as="font" type="font/ttf" crossorigin>'
         . '<link rel="stylesheet" href="/app.css?v=' . VERSION_CSS . '"><script src="/app.js?v=' . VERSION_JS . '" defer></script></head>'

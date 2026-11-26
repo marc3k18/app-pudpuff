@@ -362,3 +362,21 @@ contient('valeur maximale écrite sur l\'axe', '<text class="t" x="0" y="-2">', 
 contient('chaque barre porte sa valeur pour le toucher', 'data-v="', $h);
 contient('zone qui affiche la valeur touchée', 'class="graph-valeur petit" aria-live="polite"', $h);
 contient('repères 6 h, 12 h, 18 h sur le graphique des heures', 'text-anchor="middle">12 h</text>', $h);
+
+/* ---------- R37 : thème au choix ---------- */
+section('R37');
+[, , $h] = get('/');
+absent('automatique : aucun attribut de thème', 'data-theme=', $h);
+contient('automatique : couleur de barre selon le téléphone', 'media="(prefers-color-scheme: light)"', $h);
+post('/admin/reglages', ['groupe' => 'Affichage', 'theme' => 'clair']);
+egal('le choix « clair » est enregistré', 'clair', val("SELECT valeur FROM reglages WHERE cle = 'theme'"));
+[, , $h] = get('/');
+contient('clair : attribut sur la page', '<html lang="fr-CA" data-theme="clair">', $h);
+contient('clair : couleur de barre claire', '<meta name="theme-color" content="#f4f0e2">', $h);
+post('/admin/reglages', ['groupe' => 'Affichage', 'theme' => 'sombre']);
+[, , $h] = get('/admin');
+contient('sombre : attribut sur la page', 'data-theme="sombre"', $h);
+contient('le choix du thème est dans l\'Administration', '<option value="sombre" selected>Sombre</option>', $h);
+post('/admin/reglages', ['groupe' => 'Affichage', 'theme' => 'rose']);
+egal('une valeur inconnue est refusée', 'sombre', val("SELECT valeur FROM reglages WHERE cle = 'theme'"));
+post('/admin/reglages', ['groupe' => 'Affichage', 'theme' => 'auto']);

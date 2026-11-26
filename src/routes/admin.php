@@ -35,7 +35,11 @@ const REGLAGES_DEFS = [
     'session_jours' => ['Durée de la connexion (jours, 30 au plus)', 'Sécurité', 'int', 1, 30],
     'max_tentatives' => ['Échecs de connexion avant blocage d\'une heure', 'Sécurité', 'int', 3, 50],
     'mdp_min' => ['Longueur minimale du mot de passe', 'Sécurité', 'int', 8, 64],
+    'theme' => ['Thème', 'Affichage', 'theme', 0, 0],
 ];
+
+/** R37 : choix du thème. auto suit le téléphone. */
+const THEMES = ['auto' => 'Automatique (comme le téléphone)', 'sombre' => 'Sombre', 'clair' => 'Clair'];
 
 /** Listes modifiables : table => [titre, colonnes [nom => [libellé, type]]] (type : texte, int, bool, url, contexte, typebadge, prix). */
 const LISTES = [
@@ -96,6 +100,7 @@ if ($post && $chemin === '/admin/reglages') {
         if ($type === 'bool') $v = $v === '1' ? '1' : '0';
         elseif ($type === 'heure') { $m = hm_en_minutes($v); if ($m === null) { $err[] = $lib; continue; } $v = (string)$m; }
         elseif ($type === 'int') { if (!is_numeric($v) || (int)$v < $min || (int)$v > $max) { $err[] = $lib . " ($min à $max)"; continue; } $v = (string)(int)$v; }
+        elseif ($type === 'theme') { if (!isset(THEMES[$v])) { $err[] = $lib; continue; } }
         else $v = mb_substr(trim($v), 0, $max);
         $nouv[$k] = $v;
     }
@@ -286,6 +291,7 @@ if ($chemin === '/admin') {
             'bool' => case_a_cocher($k, $lib, $v === '1'),
             'heure' => champ($k, $lib, sprintf('%02d:%02d', intdiv((int)$v, 60), (int)$v % 60), 'time'),
             'int' => champ($k, $lib, $v, 'number', ['min' => (string)$min, 'max' => (string)$max]),
+            'theme' => choix($k, $lib, THEMES, isset(THEMES[$v]) ? $v : 'auto'),
             default => champ($k, $lib, $v, 'text', ['maxlength' => (string)$max]),
         };
     }

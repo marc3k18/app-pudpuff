@@ -24,3 +24,4 @@ Le compte `pudpuff`@`localhost` n'a que SELECT, INSERT, UPDATE, DELETE : toute m
 | 013_ecarts_reflexion.sql | (à la publication) | R28 : colonnes ecarts.declencheur_id et note |
 | 014_message_veille.sql | (à la publication) | R24 : réglage msg_veille |
 | 015_notif_discret.sql | (à la publication) | R30 : réglage notif_discret |
+| 016_theme.sql | (à la publication) | R37 : réglage theme |

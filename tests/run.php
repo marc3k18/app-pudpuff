@@ -671,5 +671,19 @@ if (!$racine) {
     }
 }
 
+section('R37 : thème');
+$css = (string)file_get_contents(__DIR__ . '/../public/app.css');
+$vars = function (string $sel) use ($css): array {
+    $a = strpos($css, $sel);
+    if ($a === false) return [];
+    $b = strpos($css, '}', $a);
+    preg_match_all('~(--[a-z0-9-]+):\s*([^;]+);~', substr($css, $a, $b - $a), $m);
+    return array_combine($m[1], array_map('trim', $m[2]));
+};
+$force = $vars(':root[data-theme="clair"] {');
+$auto = $vars(':root:not([data-theme]) {');
+egal('le thème clair forcé et le clair automatique ont les mêmes couleurs', $auto, $force);
+verifie('le bloc du thème clair n\'est pas vide', count($force) >= 15, count($force));
+
 if ($echecs) { echo "$echecs échec(s) sur $cas essais.\n"; exit(1); }
 echo "$cas essais, tous réussis.\n";

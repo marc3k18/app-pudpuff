@@ -35,8 +35,30 @@
   --rayon: 14px;
   --nav-h: 64px;
 }
+/* R37 : thème clair. Le même bloc sert au thème forcé (data-theme="clair") et au mode automatique quand le
+   téléphone est en clair. Les deux copies doivent rester identiques : tests/run.php le vérifie. */
+:root[data-theme="clair"] {
+  color-scheme: light;
+    --fond: #f4f0e2;
+    --fond-2: #fffaf0;
+    --fond-3: #ebe4d2;
+    --texte: #1b1714;
+    --texte-2: #5d564d;
+    --filtre: #b86506;
+    --filtre-fonce: #94510a;
+    --interdit: #b30d16;
+    --cendre: #a39d94;
+    --trait: #d8cfbb;
+    --ok: #3d7a2c;
+    --lien: #8f4a00;
+    --alerte-texte: #b30d16;
+    --bouton: #d4893a;
+    --depasse: #8a5a00;
+    --depasse-trait: #f2c14e;
+}
+:root[data-theme="sombre"] { color-scheme: dark; }
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme]) {
     --fond: #f4f0e2;
     --fond-2: #fffaf0;
     --fond-3: #ebe4d2;
@@ -150,7 +172,8 @@ main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 .h-fond { fill: var(--depasse); }
 .h-trait { fill: var(--depasse-trait); }
 .c-braise { stroke: var(--papier); stroke-width: 2; opacity: .6; }
-@media (prefers-color-scheme: light) { .c-papier { fill: #fff; stroke: var(--trait); stroke-width: 1; } }
+:root[data-theme="clair"] .c-papier { fill: #fff; stroke: var(--trait); stroke-width: 1; }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .c-papier { fill: #fff; stroke: var(--trait); stroke-width: 1; } }
 .rangee-cigs .nouvelle { animation: allume .5s ease-out; }
 @keyframes allume { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
 .phrase { margin: 1rem auto 0; max-width: 26rem; font-size: 1.05rem; font-stretch: 92%; }
