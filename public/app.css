@@ -325,3 +325,4 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .onglets a[aria-current="true"] { border-color: var(--filtre); background: var(--fond-2); font-weight: 700; }
 .graph .moy { fill: none; stroke: var(--texte); stroke-width: 2; }
 .l-moy::before { background: var(--texte); height: 2px !important; vertical-align: 3px !important; }
+.tableau tr.leger td { font-weight: 750; }

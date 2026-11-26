@@ -92,6 +92,29 @@ if ($chemin === '/progres') {
     }
     $h .= '</section>';
 
+    // R07 : les bons coups, seulement après 14 jours terminés
+    if (count($jours) >= 14) {
+        $noms = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+        $h .= '<section class="bloc"><h2>Tes bons coups</h2>';
+        $ms = meilleures_semaines(agreger_par_semaine($jours, semaine_debut()), 3);
+        if ($ms) {
+            $h .= '<h3>Tes meilleures semaines</h3><ul class="liste-simple">';
+            foreach ($ms as $s) $h .= '<li>Semaine du ' . e(date_fr($s['debut'])) . ' : ' . e(pluriel((int)$s['fumees'], 'cigarette', 'cigarettes')) . '</li>';
+            $h .= '</ul>';
+        }
+        $m7 = meilleure_moyenne_7($jours);
+        if ($m7) $h .= '<p>Ta meilleure moyenne sur 7 jours : <strong>' . e(number_format($m7['moyenne'], 1, ',', ' ')) . ' par jour</strong>, du ' . e(date_fr($m7['debut'])) . ' au ' . e(date_fr($m7['fin'])) . '.</p>';
+        $pj = moyenne_par_jour_semaine($jours);
+        $ordre = semaine_debut() === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
+        $min = $pj ? min(array_column($pj, 'moyenne')) : null;
+        $h .= '<h3>Par jour de la semaine</h3><table class="tableau"><tbody>';
+        foreach ($ordre as $w) {
+            if (!isset($pj[$w])) continue;
+            $h .= '<tr' . ($pj[$w]['moyenne'] == $min ? ' class="leger"' : '') . '><td>' . e(ucfirst($noms[$w])) . '</td><td>' . e(number_format($pj[$w]['moyenne'], 1, ',', ' ')) . ' en moyenne</td></tr>';
+        }
+        $h .= '</tbody></table><p class="petit">En gras : ta journée la plus légère.</p></section>';
+    }
+
     $depuis = $derniers ? $derniers[0]['jour'] : aujourdhui();
     $heures = array_fill(0, 24, 0);
     foreach (q('SELECT ts FROM cigarettes WHERE supprimee = 0 AND jour >= ?', [$depuis])->fetchAll() as $c) {

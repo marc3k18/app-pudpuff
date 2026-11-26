@@ -563,6 +563,42 @@ function moyenne_mobile(array $vals, int $n): array
     return $out;
 }
 
+/** R07 : les $n semaines complètes (7 jours) au total le plus bas. En cas d'égalité, la plus ancienne d'abord. */
+function meilleures_semaines(array $semaines, int $n = 3): array
+{
+    $c = array_values(array_filter($semaines, fn($s) => (int)$s['jours'] === 7));
+    usort($c, fn($a, $b) => [(int)$a['fumees'], $a['debut']] <=> [(int)$b['fumees'], $b['debut']]);
+    return array_slice($c, 0, $n);
+}
+
+/** R07 : moyenne par jour de la semaine. Retourne [w => ['moyenne', 'n']] avec w de 0 (dimanche) à 6 (samedi), jours présents seulement. */
+function moyenne_par_jour_semaine(array $jours): array
+{
+    $t = [];
+    foreach ($jours as $j) {
+        $w = (int)(new DateTimeImmutable($j['jour'] . ' 12:00:00', utc()))->format('w');
+        $t[$w] ??= [0, 0];
+        $t[$w][0] += (int)$j['fumees'];
+        $t[$w][1]++;
+    }
+    ksort($t);
+    return array_map(fn($x) => ['moyenne' => $x[0] / $x[1], 'n' => $x[1]], $t);
+}
+
+/** R07 : meilleure moyenne sur 7 jours de suite (jours terminés chronologiques). Null s'il y en a moins de 7. */
+function meilleure_moyenne_7(array $jours): ?array
+{
+    $j = array_values($jours);
+    if (count($j) < 7) return null;
+    $somme = 0; $best = null;
+    foreach ($j as $i => $x) {
+        $somme += (int)$x['fumees'];
+        if ($i >= 7) $somme -= (int)$j[$i - 7]['fumees'];
+        if ($i >= 6 && ($best === null || $somme < $best['somme'])) $best = ['somme' => $somme, 'fin' => $x['jour']];
+    }
+    return ['moyenne' => $best['somme'] / 7, 'fin' => $best['fin'], 'debut' => jour_ajoute($best['fin'], -6)];
+}
+
 /* ===================== Séries et badges (plan 8) ===================== */
 
 /** Série : jours terminés de suite (en partant du plus récent) où fumées ≤ permises. $jours chronologiques. */

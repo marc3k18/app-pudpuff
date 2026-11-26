@@ -141,3 +141,7 @@ contient('fenêtre 365 : par semaine', 'Fumées et limite par semaine', $h);
 contient('fenêtre 30 : courbe de la moyenne mobile', 'class="moy"', $h);
 [, , $h] = get('/progres?fenetre=12345');
 contient('fenêtre invalide : 30 jours', 'Fumées et objectif par jour', $h);
+
+/* ---------- R07 : rien avant 14 jours terminés ---------- */
+section('R07');
+absent('moins de 14 jours terminés : pas de « bons coups »', 'Tes bons coups', get('/progres')[2]);

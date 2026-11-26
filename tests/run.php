@@ -256,6 +256,19 @@ egal('première et dernière semaines partielles', [true, true], [$s365[0]['part
 egal('90 jours : 13 ou 14 barres', true, in_array(count(agreger_par_semaine(array_slice($an, 0, 90), 1)), [13, 14], true));
 egal('moyenne mobile sur 7 : même longueur que la série', 30, count(moyenne_mobile(range(1, 30), 7)));
 
+section('R07 bons coups');
+$j21 = [];
+foreach ([14, 10, 12] as $sx => $f) for ($d = 0; $d < 7; $d++) $j21[] = ['jour' => jour_ajoute('2026-11-02', $sx * 7 + $d), 'fumees' => $f + ($d === 6 ? -2 : 0), 'permises' => 14];
+$ms = meilleures_semaines(agreger_par_semaine($j21, 1), 3);
+egal('21 jours : semaines du plus bas au plus haut', [['2026-11-09', 68], ['2026-11-16', 82], ['2026-11-02', 96]], array_map(fn($s) => [$s['debut'], $s['fumees']], $ms));
+egal('semaine partielle exclue des meilleures', 0, count(meilleures_semaines([['debut' => '2026-11-02', 'fumees' => 1, 'jours' => 3]])));
+$pj = moyenne_par_jour_semaine($j21);
+egal('lundi : (14 + 10 + 12) / 3 = 12', 12.0, (float)$pj[1]['moyenne']);
+egal('dimanche, le plus léger : (12 + 8 + 10) / 3 = 10', 10.0, (float)$pj[0]['moyenne']);
+$m7 = meilleure_moyenne_7($j21);
+egal('meilleure moyenne sur 7 jours : 68 / 7, du 9 au 15 nov.', [round(68 / 7, 4), '2026-11-09', '2026-11-15'], [round($m7['moyenne'], 4), $m7['debut'], $m7['fin']]);
+egal('moins de 7 jours : rien', null, meilleure_moyenne_7(array_slice($j21, 0, 6)));
+
 /* ======================= Partie 2 : scénarios sur base d'essai ======================= */
 $racine = function_exists('posix_geteuid') && posix_geteuid() === 0;
 if (!$racine) {
