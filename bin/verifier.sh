@@ -32,12 +32,15 @@ while IFS= read -r -d '' f; do
     n=$((n + 1))
 done < <(find "$APP/public" "$APP/src" "$APP/bin" "$APP/tests" -name '*.php' -print0)
 ok "php -l sur $n fichiers"
-if command -v node >/dev/null; then
-    for f in "$APP"/public/*.js; do node --check "$f" 2>"$TMP/e" || ko "$f : $(head -3 "$TMP/e")"; done
-    ok "node --check sur les fichiers JavaScript"
-else
-    printf '  (node absent : syntaxe JavaScript non vérifiée ici)\n'
-fi
+# node est installé depuis la version 1.1.0 (paquet Debian nodejs, R43) : son absence est un échec
+command -v node >/dev/null || ko "node absent : installe le paquet nodejs pour vérifier le JavaScript"
+nj=0
+while IFS= read -r -d '' f; do
+    node --check "$f" 2>"$TMP/e" || ko "$f : $(head -3 "$TMP/e")"
+    nj=$((nj + 1))
+done < <(find "$APP/public" -name '*.js' -print0)
+ok "node --check sur les fichiers JavaScript ($nj)"
+if command -v shellcheck >/dev/null; then shellcheck "$APP/bin/verifier.sh" || ko "shellcheck bin/verifier.sh"; ok "shellcheck"; fi
 bash -n "$APP/bin/verifier.sh" || ko "syntaxe de bin/verifier.sh"
 php "$APP/tests/run.php" > "$TMP/t" 2>&1 || ko "essais des chiffres : $(cat "$TMP/t")"
 ok "essais : $(tail -1 "$TMP/t")"
