@@ -165,6 +165,54 @@ if ($post && in_array($chemin, ['/plan/apercu', '/plan/activer'], true)) {
     page('Aperçu', $h, '/plan');
 }
 
+/**
+ * R05 (et précisions du document 11) : baisser ou remonter d'une, sous l'objectif fixe seulement.
+ * Le nouveau maximum part du maximum en vigueur aujourd'hui. Effet demain. Jamais automatique.
+ */
+function bloc_ajuster(): string
+{
+    $act = activation_pour(aujourdhui());
+    $prev = activation_prevue();
+    if ($prev) {
+        $quoi = $prev['methode'] === '0' ? pluriel((int)$prev['params']['max'], 'par jour', 'par jour') : (NOMS_METHODES[$prev['methode']] ?? '');
+        return '<div class="ajuster"><p>Prévu à partir de demain : ' . e($quoi) . '.</p>'
+            . '<details><summary class="btn secondaire">Annuler ce changement</summary>'
+            . form('/plan/annuler-changement', '<p>Demain, ton plan reste comme aujourd\'hui.</p>' . bouton('Oui, annuler le changement', 'btn secondaire'), 'form') . '</details></div>';
+    }
+    if (!$act || $act['methode'] !== '0') return '';
+    $max = (int)$act['params']['max'];
+    $h = '<div class="ajuster">';
+    if ($max > 0) {
+        $h .= '<details><summary class="btn">Je suis prêt à baisser d\'une</summary>'
+            . form('/plan/ajuster', '<input type="hidden" name="delta" value="-1"><p>À partir de demain : ' . e(pluriel($max - 1, 'par jour', 'par jour')) . '. Aujourd\'hui reste à ' . $max . '.</p>' . bouton('Confirmer', 'btn'), 'form') . '</details>';
+    }
+    if ($max < 80) {
+        $h .= '<details><summary class="btn secondaire">Je remonte d\'une</summary>'
+            . form('/plan/ajuster', '<input type="hidden" name="delta" value="1"><p>À partir de demain : ' . e(pluriel($max + 1, 'par jour', 'par jour')) . '.</p>' . bouton('Confirmer', 'btn secondaire'), 'form') . '</details>';
+    }
+    return $h . '</div>';
+}
+
+if ($post && $chemin === '/plan/ajuster') {
+    $delta = (string)($_POST['delta'] ?? '');
+    $act = activation_pour(aujourdhui());
+    if (!in_array($delta, ['-1', '1'], true) || !$act || $act['methode'] !== '0' || activation_prevue()) {
+        flash('Rien de changé.');
+        redirect('/plan');
+    }
+    $max = (int)$act['params']['max'];
+    $n = max(0, min(80, $max + (int)$delta));
+    if ($n !== $max) activer_methode('0', ['max' => $n], (bool)(int)$act['horaire']);
+    flash($n < $max ? 'À partir de demain : ' . $n . ' par jour. Tu peux revenir à ' . $max . ' quand tu veux.' : 'À partir de demain : ' . $n . ' par jour.');
+    redirect('/plan');
+}
+
+if ($post && $chemin === '/plan/annuler-changement') {
+    q('DELETE FROM methodes_historique WHERE effet > ?', [aujourdhui()]);
+    flash('Changement annulé : demain, ton plan reste comme aujourd\'hui.');
+    redirect('/plan');
+}
+
 if ($post && $chemin === '/plan/pause') {
     $j = (string)($_POST['jours'] ?? '');
     demarrer_pause($j === 'reprise' ? null : max(1, min(60, (int)$j)));
@@ -214,8 +262,8 @@ if ($chemin === '/plan') {
             $h .= '</ul>';
         }
     }
-    if ($prev) $h .= '<p class="carte">Prévu à partir du ' . e(date_fr((string)$prev['effet'])) . ' : ' . e(NOMS_METHODES[$prev['methode']] ?? '') . '. ' . e(resume_methode((string)$prev['methode'], $prev['params'])) . '</p>';
-    $h .= '</section>';
+    if ($prev && $prev['methode'] !== '0') $h .= '<p class="carte">Prévu à partir du ' . e(date_fr((string)$prev['effet'])) . ' : ' . e(NOMS_METHODES[$prev['methode']] ?? '') . '. ' . e(resume_methode((string)$prev['methode'], $prev['params'])) . '</p>';
+    $h .= bloc_ajuster() . '</section>';
 
     if ($l && (int)$l['horaire'] && !in_array($l['methode'], ['D', 'F'], true) && (int)$l['permises'] > 0) {
         $hs = horaire_du_jour($auj, (int)$l['permises']);
