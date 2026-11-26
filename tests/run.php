@@ -269,6 +269,14 @@ $m7 = meilleure_moyenne_7($j21);
 egal('meilleure moyenne sur 7 jours : 68 / 7, du 9 au 15 nov.', [round(68 / 7, 4), '2026-11-09', '2026-11-15'], [round($m7['moyenne'], 4), $m7['debut'], $m7['fin']]);
 egal('moins de 7 jours : rien', null, meilleure_moyenne_7(array_slice($j21, 0, 6)));
 
+section('R15 argent');
+$j7 = array_fill(0, 7, ['depense' => argent_jour(14, 20, 12000, 200)['depense'], 'sauve' => argent_jour(14, 20, 12000, 200)['sauve']]);
+egal('7 jours à 14, cartouche à 120,00 $ : 58,80 $ dépensés, 25,20 $ d\'économie', ['depense' => 5880, 'economie' => 2520], somme_argent($j7));
+egal('aucune journée : 0 et 0', ['depense' => 0, 'economie' => 0], somme_argent([]));
+egal('projection annuelle : rien avant 14 jours', null, projection_annuelle([840, 840], 7, 2));
+egal('projection annuelle à 14 jours : 8,40 $ × 365 = 3 066,00 $', 306600, projection_annuelle(array_fill(0, 14, 840), 7, 14));
+egal('aucune division par zéro sans achat ni prix', 0, montant(14, 0, 1));
+
 /* ======================= Partie 2 : scénarios sur base d'essai ======================= */
 $racine = function_exists('posix_geteuid') && posix_geteuid() === 0;
 if (!$racine) {
@@ -544,6 +552,25 @@ if (!$racine) {
         egal('déclencheur changé', [true, $dcafe], [corriger_declencheur($cid, $dcafe), (int)q('SELECT declencheur_id FROM cigarettes WHERE id = ?', [$cid])->fetchColumn()]);
         egal('déclencheur inconnu refusé', false, corriger_declencheur($cid, 99999));
         egal('remis à « Pas précisé »', [true, null], [corriger_declencheur($cid, null), q('SELECT declencheur_id FROM cigarettes WHERE id = ?', [$cid])->fetchColumn()]);
+
+        section('R15 argent sur base');
+        $refaire();
+        $a('2026-12-06 09:00');
+        demarrer_suivi('2026-11-30');
+        for ($i = 0; $i < 7; $i++) $fumer(jour_ajoute('2026-11-30', $i) . ' 10:00', 14);
+        $a('2026-12-06 11:00'); assurer_plan();
+        $ra = resume_argent();
+        egal('dimanche, 6 jours terminés à 14 et aujourd\'hui à 14 : semaine 58,80 $ dépensés (aujourd\'hui compris)', 5880, $ra['semaine']['depense']);
+        egal('économie de la semaine : jours terminés seulement (6 × 3,60 $)', 2160, $ra['semaine']['economie']);
+        egal('aujourd\'hui : économie possible 3,60 $', 360, $ra['aujourdhui']['possible']);
+        $a('2026-12-07 09:00'); assurer_plan();
+        $ra = resume_argent();
+        egal('7 jours terminés à 14 : depuis le jour 1, 58,80 $ et 25,20 $', [5880, 2520], [$ra['depuis']['depense'], $ra['depuis']['economie']]);
+        egal('somme des journées = total', array_sum(array_column(jours_termines(), 'depense')) + $ra['aujourdhui']['depense'], $ra['depuis']['depense']);
+        egal('payé en achats sans achat : 0', 0, $ra['paye']);
+        egal('pas de projection annuelle avant 14 jours', null, $ra['annee']['depense']);
+        noter_achat(3, 1, 12000, '2026-12-07');
+        egal('payé en achats : 120,00 $', 12000, resume_argent()['paye']);
 
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;

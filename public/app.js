@@ -280,7 +280,7 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
       }
       cz.innerHTML = '<p>' + t + '</p><meter min="0" max="' + c.budget + '" low="' + Math.round(c.budget * 0.15) + '" optimum="' + c.budget + '" value="' + Math.max(0, reste) + '"></meter>';
     } else {
-      cz.innerHTML = '<p><a href="/achats">Note ta cartouche pour partir le décompte.</a></p>';
+      cz.innerHTML = '<p><a href="/argent#achat">Note ta cartouche pour partir le décompte.</a></p>';
     }
     // Argent du jour
     const a = e.argent;

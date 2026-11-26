@@ -52,7 +52,7 @@ if (date_depart() !== '') assurer_plan();
 
 require __DIR__ . '/../src/routes/jour.php';
 require __DIR__ . '/../src/routes/progres.php';
-require __DIR__ . '/../src/routes/achats.php';
+require __DIR__ . '/../src/routes/argent.php';
 require __DIR__ . '/../src/routes/plan.php';
 require __DIR__ . '/../src/routes/plus.php';
 require __DIR__ . '/../src/routes/admin.php';

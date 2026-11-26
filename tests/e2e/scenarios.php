@@ -54,11 +54,12 @@ contient('bandeau d\'état présent (role=status)', 'id="j-bandeau" role="status
 /* ---------- R14 : vocabulaire ---------- */
 section('R14');
 $heure = t('2026-12-03 09:00');
-[, , $h] = get('/progres');
-contient('Progrès : dépensé depuis le début', 'Dépensé depuis le début', $h);
-contient('Progrès : économie par rapport à avant', 'Économie par rapport à avant', $h);
-contient('Progrès : référence affichée', 'par rapport à 20 cigarettes par jour', $h);
-verifie('Progrès : le mot sauvé n\'est plus là', !preg_match('~[Ss]auvé~u', $h));
+foreach (['/progres', '/argent'] as $pg) {
+    [, , $h] = get($pg);
+    verifie("$pg : le mot sauvé n'est plus là", !preg_match('~[Ss]auvé~u', $h));
+}
+contient('Argent : référence affichée', 'Économie par rapport à 20 cigarettes par jour', $h);
+contient('Argent : colonne dépensé', '<th>Dépensé</th>', $h);
 
 /* ---------- R31 : déclencheur sans fenêtre ---------- */
 section('R31');
@@ -153,3 +154,17 @@ if (!$cid) { fumer(t('2026-12-09 08:30')); $cid = (int)val("SELECT id FROM cigar
 post('/plus/corriger', ['jour' => '2026-12-09', 'id' => $cid, 'action' => 'heure', 'heure' => '23:30']);
 contient('heure future : message', 'Cette heure est dans le futur', get('/plus/corriger?jour=2026-12-09')[2]);
 contient('liste de choix du déclencheur par cigarette', 'name="declencheur_id"', get('/plus/corriger?jour=2026-12-09')[2]);
+
+/* ---------- R15 : onglet Argent ---------- */
+section('R15');
+$r = get('/achats');
+egal('/achats redirige vers /argent', [302, '/argent'], [$r[0], lieu($r)]);
+[$c, , $h] = get('/argent');
+egal('/argent répond', 200, $c);
+foreach (['Aujourd\'hui', 'Cette semaine', '30 derniers jours', 'Depuis le jour 1', 'Payé en achats depuis le jour 1', 'Une cigarette te coûte', 'prix de cartouche de l\'Administration', 'Noter un achat', 'Ton stock estimé'] as $t) contient("Argent : « $t »", $t, $h);
+contient('sur un an : après 14 jours', 'après 14 jours terminés', $h);
+$r = post('/argent', ['format' => (int)val("SELECT id FROM formats_achat WHERE nom = 'Cartouche'"), 'quantite' => 1, 'prix' => '120,00', 'jour' => '2026-12-09']);
+egal('noter un achat : retour à /argent', '/argent', lieu($r));
+contient('origine du coût : le dernier achat', 'selon ton dernier achat', get('/argent')[2]);
+$r = post('/achats', ['format' => (int)val("SELECT id FROM formats_achat WHERE nom = 'Paquet simple'"), 'quantite' => 1, 'prix' => '16,25', 'jour' => '2026-12-09']);
+egal('ancien formulaire /achats en cache : achat noté quand même', 2, (int)val('SELECT COUNT(*) FROM achats'));

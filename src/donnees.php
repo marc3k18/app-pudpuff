@@ -391,6 +391,46 @@ function semaines_passees(int $n = 12): array
     return array_reverse(array_map(fn($s) => $s + ['ecart' => $s['fumees'] - $s['permises']], $sem));
 }
 
+/**
+ * R15 : l'argent par période. « Dépensé » compte la journée en cours en direct; l'économie d'une journée
+ * n'existe qu'une fois la journée terminée. Projection annuelle seulement après 14 jours terminés.
+ */
+function resume_argent(): array
+{
+    $auj = aujourdhui();
+    $tous = jours_termines();
+    $l = ligne_plan($auj);
+    $c = cout_jour($auj);
+    $fum = fumees_jour($auj);
+    $depAuj = montant($fum, $c['prix'], $c['nb']);
+    $ref = (int)($l['reference'] ?? reglage_int('reference'));
+    $possible = montant($ref - (int)($l['permises'] ?? 0), $c['prix'], $c['nb']);
+    $lundi = max(lundi_de($auj, semaine_debut()), date_depart());
+    $il30 = jour_ajoute($auj, -29);
+    $per = fn(string $depuis) => somme_argent(array_filter($tous, fn($j) => $j['jour'] >= $depuis));
+    $sem = $per($lundi); $j30 = $per($il30); $tout = somme_argent($tous);
+    $fen = max(1, reglage_int('fenetre_moyenne'));
+    return [
+        'aujourdhui' => ['depense' => $depAuj, 'economie' => null, 'possible' => $possible],
+        'semaine' => ['depense' => $sem['depense'] + $depAuj, 'economie' => $sem['economie'], 'termines' => $sem['depense']],
+        'trente' => ['depense' => $j30['depense'] + $depAuj, 'economie' => $j30['economie']],
+        'depuis' => ['depense' => $tout['depense'] + $depAuj, 'economie' => $tout['economie']],
+        'annee' => ['depense' => projection_annuelle(array_column($tous, 'depense'), $fen, count($tous)), 'economie' => projection_annuelle(array_column($tous, 'sauve'), $fen, count($tous))],
+        'termines' => count($tous),
+        'reference' => $ref,
+        'paye' => (int)q('SELECT COALESCE(SUM(prix_total_cents), 0) FROM achats WHERE jour >= ?', [date_depart()])->fetchColumn(),
+    ];
+}
+
+/** R15 : d'où vient le coût d'une cigarette aujourd'hui (dernier achat, ou prix de cartouche de l'Administration). */
+function origine_cout(): array
+{
+    $auj = aujourdhui();
+    $c = cout_jour($auj);
+    $a = q('SELECT jour, nom_format, quantite, prix_total_cents FROM achats WHERE jour <= ? ORDER BY jour DESC, id DESC LIMIT 1', [$auj])->fetch();
+    return ['prix' => $c['prix'], 'nb' => $c['nb'], 'achat' => $a ?: null];
+}
+
 /** Effet d'un achat entré avec une date passée : journées terminées touchées, avant et après (plan 6.2). */
 function effet_achat_passe(string $jour, int $prixTotal, int $nb): array
 {

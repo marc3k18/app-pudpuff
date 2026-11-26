@@ -440,6 +440,20 @@ function argent_jour(int $fumees, int $reference, int $prix, int $nb): array
     return ['depense' => montant($fumees, $prix, $nb), 'sauve' => montant($reference - $fumees, $prix, $nb)];
 }
 
+/** R15 : dépensé et économie (par rapport à la référence) d'une liste de journées terminées. Sommes de montants déjà arrondis. */
+function somme_argent(array $jours): array
+{
+    return ['depense' => array_sum(array_map(fn($j) => (int)$j['depense'], $jours)), 'economie' => array_sum(array_map(fn($j) => (int)$j['sauve'], $jours))];
+}
+
+/** R15 : projection sur un an d'une moyenne par jour (cents), null avant $minJours jours terminés. */
+function projection_annuelle(array $montants, int $fenetre, int $nbTermines, int $minJours = 14): ?int
+{
+    if ($nbTermines < $minJours) return null;
+    $m = moyenne_fenetre($montants, $fenetre);
+    return $m === null ? null : (int)round($m * 365);
+}
+
 /** Format d'un montant en cents : « 1 314,00 $ », « moins 1,20 $ ». */
 function argent(int $cents): string
 {

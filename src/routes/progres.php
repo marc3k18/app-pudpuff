@@ -15,24 +15,14 @@ function palier_zero_choisi(): bool
 if ($chemin === '/progres') {
     $jours = jours_termines();
     $fen = max(1, reglage_int('fenetre_moyenne'));
-    $nbC = reglage_int('nb_cartouche');
-    $totSauve = array_sum(array_column($jours, 'sauve'));
-    $totDepense = array_sum(array_column($jours, 'depense'));
     $ref = reglage_int('reference');
     $reg = regularite($jours, 7);
     $serie = serie($jours);
     $evitees = array_sum(array_map(fn($j) => $j['reference'] - $j['fumees'], $jours));
-    $moy = moyenne_fenetre(array_column($jours, 'fumees'), $fen);
-    $duree = duree_cartouche($nbC, $moy);
-    $proj = projection(array_column($jours, 'sauve'), $fen);
-    $auj = ligne_plan(aujourdhui());
-    $cible = cible_duree_cartouche($nbC, (int)($auj['permises'] ?? 0));
 
     $h = '<section class="bloc tete-progres"><h1>Tes progrès</h1>';
     if ($jours === []) $h .= '<p class="vide">Les chiffres apparaissent après ta première journée terminée.</p>';
     $h .= '<dl class="chiffres-cles">'
-        . '<div><dt>Dépensé depuis le début</dt><dd>' . e(argent($totDepense)) . '</dd></div>'
-        . '<div><dt>Économie par rapport à avant</dt><dd>' . e(argent($totSauve)) . '</dd><dd class="petit">par rapport à ' . e(pluriel($ref, 'cigarette', 'cigarettes')) . ' par jour</dd></div>'
         . '<div><dt>Cigarettes évitées</dt><dd>' . e((string)$evitees) . '</dd><dd class="petit">par rapport à ' . e((string)$ref) . ' par jour</dd></div>'
         . '<div><dt>Dans l\'objectif</dt><dd>' . e($reg[0] . ' sur ' . $reg[1]) . '</dd><dd class="petit">' . e($reg[1] <= 1 ? 'jour terminé' : 'derniers jours') . '</dd></div>'
         . ($serie >= 2 ? '<div><dt>Série en cours</dt><dd>' . e(pluriel($serie, 'jour', 'jours')) . '</dd></div>' : '')
@@ -58,21 +48,6 @@ if ($chemin === '/progres') {
         $h .= '</tbody></table></details>';
     }
     $h .= '</section>';
-
-    $h .= '<section class="bloc"><h2>Ta cartouche</h2><p>Au rythme des ' . e(pluriel(min($fen, max(1, count($jours))), 'derniers jours', 'derniers jours')) . ', ta cartouche dure '
-        . ($duree === null ? '<strong>une durée indéfinie</strong>' : '<strong>' . e(number_format($duree, 1, ',', ' ')) . ' jours</strong>')
-        . '. Ton objectif d\'aujourd\'hui la fait durer ' . ($cible === null ? 'indéfiniment' : e(number_format($cible, 1, ',', ' ')) . ' jours') . '.</p>';
-    if ($proj) {
-        $h .= '<p>Projection de l\'économie à ce rythme : ' . e(argent($proj['mois'])) . ' par mois, ' . e(argent($proj['annee'])) . ' par année.</p>';
-    }
-    $h .= '</section>';
-
-    $obj = q('SELECT nom, montant_cents FROM objectif_epargne WHERE id = 1 AND actif = 1')->fetch();
-    if ($obj && (int)$obj['montant_cents'] > 0) {
-        $m = (int)$obj['montant_cents'];
-        $h .= '<section class="bloc"><h2>' . e($obj['nom']) . '</h2><progress max="' . $m . '" value="' . max(0, min($m, $totSauve)) . '"></progress>'
-            . '<p>Économie accumulée : ' . e(argent(max(0, $totSauve))) . ' sur ' . e(argent($m)) . '</p><p class="petit">Estimation : l\'argent ne se met pas de côté tout seul.</p></section>';
-    }
 
     // R06 : tendances sur 30, 90 ou 365 jours. 30 jours : par jour, avec la moyenne mobile sur 7 jours. 90 et 365 : par semaine.
     $fenetres = [30, 90, 365];
@@ -150,19 +125,6 @@ if ($chemin === '/progres') {
         $h .= '<p class="petit">Une journée sans saisie compte comme zéro. Si c\'est un oubli, corrige-la :</p><ul class="liste-simple">';
         foreach (array_slice(array_reverse($zeroNon), 0, 10) as $j) $h .= '<li>' . e(date_fr($j['jour'], true)) . ' <a href="/plus/corriger?jour=' . e($j['jour']) . '">Corriger</a> <a href="/?bilan=' . e($j['jour']) . '">Confirmer zéro</a></li>';
         $h .= '</ul>';
-    }
-    $h .= '</section>';
-
-    $per = q('SELECT jour1, duree, ferme_le, budget FROM periodes_cartouche ORDER BY jour1 DESC, id DESC LIMIT 12')->fetchAll();
-    $h .= '<section class="bloc"><h2>Tes cartouches</h2>';
-    if (!$per) $h .= '<p class="vide">Note ta prochaine cartouche dans « Achats » pour suivre sa durée.</p>';
-    else {
-        $h .= '<table class="tableau"><thead><tr><th>Achetée le</th><th>Durée réelle</th><th>Cible</th></tr></thead><tbody>';
-        foreach ($per as $p) {
-            $reel = $p['ferme_le'] ? pluriel(jours_entre((string)$p['jour1'], (string)$p['ferme_le']), 'jour', 'jours') : 'en cours (' . pluriel(jours_entre((string)$p['jour1'], aujourdhui()) + 1, 'jour', 'jours') . ')';
-            $h .= '<tr><td>' . e(date_fr((string)$p['jour1'])) . '</td><td>' . e($reel) . '</td><td>' . e(pluriel((int)$p['duree'], 'jour', 'jours')) . '</td></tr>';
-        }
-        $h .= '</tbody></table>';
     }
     $h .= '</section>';
 
