@@ -407,6 +407,8 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 /* ---------- Graphiques lisibles au doigt (R35) ---------- */
 .graphique { margin: 0; }
 .graph .zone { fill: transparent; cursor: pointer; }
+/* Le toucher passe à travers les barres et les lignes jusqu'à la zone de la colonne (essai dans Chrome : sans ça, toucher la barre elle-même ne faisait rien) */
+.graph .b, .graph .b-trop, .graph .lim, .graph .moy, .graph text { pointer-events: none; }
 .graph .zone.choisie { fill: var(--fond-3); }
 .graph .axe { stroke: var(--trait); stroke-width: 1; }
 .graph-valeur { min-height: 1.5em; margin: .2rem 0 0; font-variant-numeric: tabular-nums; }
