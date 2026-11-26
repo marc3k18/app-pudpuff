@@ -1,23 +1,9 @@
 <?php
 declare(strict_types=1);
-// Plus : aide, sécurité (clés d'accès, mot de passe), notifications, correction d'une journée, journal des changements.
+// Pages du menu du compte : sécurité (clés d'accès, mot de passe), notifications, correction d'une journée, journal des changements.
 
-if ($chemin === '/plus') {
-    $liens = [
-        ['/plus/notifications', 'cloche', 'Notifications', 'Rappel du matin, bilan du soir, achat attendu'],
-        ['/plus/corriger', 'annuler', 'Corriger une journée', 'Ajouter ou retirer des cigarettes, changer une heure'],
-        ['/admin', 'reglages', 'Administration', 'Tous les réglages et les listes'],
-        ['/plus/securite', 'cle', 'Sécurité', 'Clés d\'accès et mot de passe'],
-    ];
-    $h = '<section class="bloc"><h1>Plus</h1><ul class="menu">';
-    foreach ($liens as [$href, $ic, $t, $s]) $h .= '<li><a href="' . $href . '">' . icone($ic) . '<span><strong>' . e($t) . '</strong><small>' . e($s) . '</small></span></a></li>';
-    // R44 : avant de sortir, la file d'attente est envoyée; s'il en reste, on le dit et on demande
-    $h .= '</ul>' . '<form method="post" action="/deconnexion" class="form" id="f-deconnexion"><button type="submit" class="lien">' . icone('sortir', 18) . ' Me déconnecter</button>'
-        . '<p class="petit">Efface aussi les données gardées sur ce téléphone et arrête ses notifications.</p>'
-        . '<div class="carte" id="deco-reste" role="alert" hidden><p id="deco-texte"></p><div class="rangee"><button type="button" class="btn" id="deco-rester">Rester connecté</button><button type="submit" class="btn secondaire" id="deco-quand-meme">Me déconnecter quand même</button></div></div></form>'
-        . '<p class="petit"><a href="/plus/changements">Nouveautés de la version ' . e(APP_VERSION) . '</a></p></section>';
-    page('Plus', $h, '/plus');
-}
+// R60 : la page Plus est remplacée par le menu du compte en haut; l'ancienne adresse ramène à l'accueil.
+if ($chemin === '/plus') redirect('/');
 
 if ($chemin === '/plus/changements') {
     $h = '<section class="bloc"><h1>Nouveautés</h1>';
@@ -115,7 +101,7 @@ if ($post && $chemin === '/push/essai') {
 if ($chemin === '/plus/notifications') {
     $h = '<section class="bloc"><h1>Notifications</h1>'
         . '<div id="notif" data-cle="' . e((string)env('VAPID_PUBLIC', '')) . '"><p class="etat" id="notif-etat">Vérification...</p>'
-        . '<div class="rangee"><button type="button" class="btn" id="notif-activer">Activer sur cet appareil</button><button type="button" class="btn secondaire" id="notif-essai" hidden>Envoyer un essai</button></div></div>'
+        . '<div class="rangee"><button type="button" class="btn" id="notif-activer">' . icone('cloche', 20) . 'Activer sur cet appareil</button><button type="button" class="btn secondaire" id="notif-essai" hidden>Envoyer un essai</button></div></div>'
         . '<p class="petit">Quelles notifications et à quelle heure : dans Administration, Notifications. Rien n\'est envoyé pendant les heures silencieuses (' . e(minutes_hm(reglage_int('silence_debut_min'))) . ' à ' . e(minutes_hm(reglage_int('silence_fin_min'))) . ').</p></section>';
     page('Notifications', $h, '/plus');
 }

@@ -6,8 +6,8 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 24;
-const VERSION_JS = 12;
+const VERSION_CSS = 25;
+const VERSION_JS = 13;
 
 function entetes_securite(): void
 {
@@ -39,6 +39,26 @@ function icone(string $n, int $t = 22): string
         'sortir' => '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>',
         'coeur' => '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/>',
         'hors' => '<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.4-1.7M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/>',
+        'etoile' => '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"/>',
+        'semaine' => '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h2M14 14h2M8 17h2"/>',
+        'courbe' => '<path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/>',
+        'zero' => '<circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+        'eclair' => '<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+        'trophee' => '<path d="M8 4h8v5a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/>',
+        'bulle' => '<path d="M4 5h16v11H9l-5 4V5Z"/>',
+        'recu' => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/>',
+        'tirelire' => '<path d="M5 11a7 6 0 0 1 12-3h2v3l2 1v3l-2 1a7 6 0 0 1-3 3v2h-3v-1.5a8 8 0 0 1-2 0V20H8v-2.5A6 6 0 0 1 5 11Z"/><path d="M10 6.5h4M16 11h.01"/>',
+        'ajouter' => '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+        'drapeau' => '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
+        'chemin' => '<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7"/>',
+        'bouee' => '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/>',
+        'personnes' => '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14a5 5 0 0 1 4.5 5"/>',
+        'pause' => '<circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/>',
+        'fusee' => '<path d="M12 3c3 2 5 5.5 5 9.5L15 16H9l-2-3.5C7 8.5 9 5 12 3Z"/><circle cx="12" cy="10" r="1.6"/><path d="M9 16l-2 4 3-1M15 16l2 4-3-1"/>',
+        'telecharger' => '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+        'image' => '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 8"/>',
+        'crayon' => '<path d="M4 20h4L19 9l-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/>',
+        'contraste' => '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/>',
         default => '<circle cx="12" cy="12" r="9"/>',
     };
     return '<svg class="ic" viewBox="0 0 24 24" width="' . $t . '" height="' . $t . '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
@@ -66,8 +86,8 @@ function page(string $titre, string $corps, string $actif = '', array $opts = []
     $c = compte();
     $nav = '';
     if ($c && empty($opts['sans_nav'])) {
-        // R32 : 5 sections. Les anciennes adresses (/progres, /achats, /plan) redirigent vers les nouvelles.
-        $liens = ['/' => ['jour', 'Aujourd\'hui'], '/suivi' => ['progres', 'Suivi'], '/argent' => ['achats', 'Argent'], '/parcours' => ['plan', 'Parcours'], '/plus' => ['plus', 'Plus']];
+        // R32, R60 : 4 sections; le reste est dans le menu du compte en haut. Les anciennes adresses (/progres, /achats, /plan) redirigent vers les nouvelles.
+        $liens = ['/' => ['jour', 'Aujourd\'hui'], '/suivi' => ['progres', 'Suivi'], '/argent' => ['achats', 'Argent'], '/parcours' => ['plan', 'Parcours']];
         foreach ($liens as $href => [$ic, $tx]) {
             $on = $actif === $href ? ' aria-current="page"' : '';
             $nav .= '<a href="' . $href . '"' . $on . '>' . icone($ic, 24) . '<span>' . e($tx) . '</span></a>';
@@ -92,9 +112,34 @@ function page(string $titre, string $corps, string $actif = '', array $opts = []
         . '<link rel="preload" href="/bricolage.woff2" as="font" type="font/woff2" crossorigin>'
         . '<link rel="stylesheet" href="/app.css?v=' . VERSION_CSS . '"><script src="/app.js?v=' . VERSION_JS . '" defer></script></head>'
         . '<body class="' . e($opts['classe'] ?? '') . '">' . sprite()
-        . ($c && empty($opts['sans_nav']) ? '<header class="haut"><a class="marque" href="/">' . logo(36) . '<span>' . e(APP_NOM) . '</span></a><span class="hors-ligne" id="hors-ligne" hidden>' . icone('hors', 18) . 'Hors ligne</span></header>' : '')
+        . ($c && empty($opts['sans_nav']) ? '<header class="haut"><a class="marque" href="/">' . logo(36) . '<span>' . e(APP_NOM) . '</span></a><div class="outils"><span class="hors-ligne" id="hors-ligne" hidden>' . icone('hors', 18) . 'Hors ligne</span>' . menu_compte($c) . '</div></header>' : '')
         . '<main id="contenu">' . $flash . $corps . '</main>' . $nav . '</body></html>';
     exit;
+}
+
+/** R60 : menu du compte en haut à droite (repris du style de Tchin) : initiale, liens avec icônes, déconnexion. */
+function menu_compte(array $c): string
+{
+    $nom = trim((string)($c['nom'] ?? ''));
+    $init = $nom !== '' ? mb_strtoupper(mb_substr($nom, 0, 1)) : '?';
+    $ici = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH);
+    $liens = [
+        ['/plus/notifications', 'cloche', 'Notifications'],
+        ['/plus/corriger', 'annuler', 'Corriger une journée'],
+        ['/plus/securite', 'cle', 'Sécurité'],
+        ['/admin', 'reglages', 'Administration'],
+        ['/plus/changements', 'etoile', 'Nouveautés'],
+    ];
+    $h = '';
+    foreach ($liens as [$href, $ic, $t]) {
+        $on = ($ici === $href || str_starts_with($ici, $href . '/')) ? ' aria-current="page"' : '';
+        $h .= '<a href="' . $href . '"' . $on . '>' . icone($ic, 20) . '<span>' . e($t) . '</span></a>';
+    }
+    // R44 : avant de sortir, la file d'attente est envoyée; s'il en reste, on le dit et on demande (app.js)
+    $h .= '<form method="post" action="/deconnexion" id="f-deconnexion"><button type="submit">' . icone('sortir', 20) . '<span>Me déconnecter<small>Efface les données de ce téléphone</small></span></button>'
+        . '<div class="carte" id="deco-reste" role="alert" hidden><p id="deco-texte"></p><div class="rangee"><button type="button" class="btn" id="deco-rester">Rester connecté</button><button type="submit" class="btn secondaire" id="deco-quand-meme">Me déconnecter quand même</button></div></div></form>';
+    return '<details class="menu-compte" id="menu-compte"><summary aria-label="' . e('Menu de ' . ($nom !== '' ? $nom : 'ton compte')) . '"><span class="avatar" aria-hidden="true">' . e($init) . '</span><span class="fleche" aria-hidden="true">▾</span></summary>'
+        . '<div class="dd">' . ($nom !== '' ? '<p class="dd-nom">' . e($nom) . '</p>' : '') . $h . '</div></details>';
 }
 
 /** Bloc de formulaire POST. Protection : vérification de l'origine (plan 11.4), aucun jeton. */

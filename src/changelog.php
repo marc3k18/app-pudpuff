@@ -2,9 +2,14 @@
 declare(strict_types=1);
 // Journal des changements de Pu d'Puff!. La première entrée donne APP_VERSION; le CACHE de public/sw.js doit contenir pudpuff-v suivi de cette version.
 
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 
 const CHANGEMENTS = [
+    ['1.2.0', '2026-11-26', [
+        'Nouveau menu en haut à droite, avec ton initiale : Notifications, Corriger une journée, Sécurité, Administration, Nouveautés et Me déconnecter.',
+        'La barre du bas garde 4 onglets : Aujourd\'hui, Suivi, Argent et Parcours.',
+        'Des icônes devant les titres de Suivi, Argent, Parcours et Administration, et sur quelques boutons.',
+    ]],
     ['1.1.0', '2026-11-26', [
         'Nouvelle barre du bas : Aujourd\'hui, Suivi, Argent, Parcours et Plus.',
         'Accueil : ta semaine et ta cartouche en petites jauges, l\'argent du jour et de la semaine, et la liste de tes cigarettes du jour.',

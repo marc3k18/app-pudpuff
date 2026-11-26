@@ -105,7 +105,7 @@ if ($chemin === '/argent') {
         foreach ($tj as $j) { $d += $j['depense']; $r += $j['depense'] + $j['sauve']; $cumD[] = $d; $cumR[] = $r; $et[] = date_fr($j['jour']); }
         $cumD[] = $d + $ra['aujourdhui']['depense']; $cumR[] = $r + $ra['aujourdhui']['depense']; $et[] = 'aujourd\'hui';
         $sem = agreger_par_semaine(array_map(fn($j) => ['jour' => $j['jour'], 'fumees' => $j['depense'], 'permises' => $j['depense'] + $j['sauve']], $tj), semaine_debut());
-        $h .= '<section class="bloc"><h2>Depuis le jour 1</h2>'
+        $h .= '<section class="bloc"><h2 class="t-ic">' . icone('tirelire') . 'Depuis le jour 1</h2>'
             . courbes([['nom' => 'Ce que t\'as dépensé', 'classe' => 'c-dep', 'valeurs' => $cumD], ['nom' => 'À ' . $ref . ' par jour, ça aurait coûté', 'classe' => 'c-ref', 'valeurs' => $cumR]], $et, 'Argent cumulé depuis le jour 1')
             . '<p class="petit">L\'écart entre les deux courbes, c\'est l\'économie par rapport à avant : ' . e(argent(end($cumR) - end($cumD))) . '.</p>'
             . '<h3>Dépensé par semaine</h3>'
@@ -113,7 +113,7 @@ if ($chemin === '/argent') {
             . '<p class="legende"><span class="l-b">dépensé (en $)</span><span class="l-lim">à ' . $ref . ' par jour</span></p></section>';
     }
 
-    $h .= '<section class="bloc" id="achat"><h2>Noter un achat</h2>' . formulaire_achat($val) . '</section>';
+    $h .= '<section class="bloc" id="achat"><h2 class="t-ic">' . icone('ajouter') . 'Noter un achat</h2>' . formulaire_achat($val) . '</section>';
 
     // Ta cartouche (vient de Progrès) : durée au rythme moyen et cible
     $jours = jours_termines();
@@ -121,7 +121,7 @@ if ($chemin === '/argent') {
     $nbC = reglage_int('nb_cartouche');
     $duree = duree_cartouche($nbC, moyenne_fenetre(array_column($jours, 'fumees'), $fen));
     $cible = cible_duree_cartouche($nbC, (int)(ligne_plan(aujourdhui())['permises'] ?? 0));
-    $h .= '<section class="bloc"><h2>Ta cartouche</h2><p>Au rythme des ' . e(pluriel(min($fen, max(1, count($jours))), 'derniers jours', 'derniers jours')) . ', une cartouche dure '
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icone('cartouche') . 'Ta cartouche</h2><p>Au rythme des ' . e(pluriel(min($fen, max(1, count($jours))), 'derniers jours', 'derniers jours')) . ', une cartouche dure '
         . ($duree === null ? '<strong>une durée indéfinie</strong>' : '<strong>' . e(number_format($duree, 1, ',', ' ')) . ' jours</strong>')
         . '. Ton objectif d\'aujourd\'hui la fait durer ' . ($cible === null ? 'indéfiniment' : e(number_format($cible, 1, ',', ' ')) . ' jours') . '.</p>';
     $dc = decompte_courant();
@@ -132,7 +132,7 @@ if ($chemin === '/argent') {
     $h .= '</section>';
 
     $per = q('SELECT jour1, duree, ferme_le, budget FROM periodes_cartouche ORDER BY jour1 DESC, id DESC LIMIT 12')->fetchAll();
-    $h .= '<section class="bloc"><h2>Tes cartouches</h2>';
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icone('progres') . 'Tes cartouches</h2>';
     if (!$per) $h .= '<p class="vide">Note ta prochaine cartouche ci-dessus pour suivre sa durée.</p>';
     else {
         $h .= '<table class="tableau"><thead><tr><th>Achetée le</th><th>Durée réelle</th><th>Cible</th></tr></thead><tbody>';
@@ -156,13 +156,13 @@ if ($chemin === '/argent') {
     if ($obj && (int)$obj['montant_cents'] > 0) {
         $m = (int)$obj['montant_cents'];
         $tot = (int)$ra['depuis']['economie'];
-        $h .= '<section class="bloc"><h2>' . e($obj['nom']) . '</h2><progress max="' . $m . '" value="' . max(0, min($m, $tot)) . '"></progress>'
+        $h .= '<section class="bloc"><h2 class="t-ic">' . icone('drapeau') . e($obj['nom']) . '</h2><progress max="' . $m . '" value="' . max(0, min($m, $tot)) . '"></progress>'
             . '<p>Économie accumulée : ' . e(argent(max(0, $tot))) . ' sur ' . e(argent($m)) . '</p><p class="petit">Estimation : l\'argent ne se met pas de côté tout seul.</p></section>';
     }
 
     $liste = q('SELECT jour, nom_format, quantite, prix_total_cents FROM achats ORDER BY jour DESC, id DESC LIMIT 20')->fetchAll();
     if ($liste) {
-        $h .= '<section class="bloc"><h2>Derniers achats</h2><table class="tableau"><tbody>';
+        $h .= '<section class="bloc"><h2 class="t-ic">' . icone('recu') . 'Derniers achats</h2><table class="tableau"><tbody>';
         foreach ($liste as $a) $h .= '<tr><td>' . e(date_fr((string)$a['jour'])) . '</td><td>' . e($a['quantite'] . ' × ' . $a['nom_format']) . '</td><td>' . e(argent((int)$a['prix_total_cents'])) . '</td></tr>';
         $h .= '</tbody></table></section>';
     }

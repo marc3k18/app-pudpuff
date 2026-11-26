@@ -278,19 +278,25 @@ egal('effacée en un geste', '', (string)val("SELECT valeur FROM reglages WHERE 
 post('/parcours/date-arret', ['date' => '2020-01-01']);
 egal('date passée refusée', '', (string)val("SELECT valeur FROM reglages WHERE cle = 'date_arret'"));
 
-/* ---------- R32 : navigation en 5 sections ---------- */
+/* ---------- R32, R60 : navigation en 4 sections et menu du compte ---------- */
 section('R32');
 foreach (['/progres' => '/suivi', '/progres?fenetre=90' => '/suivi?fenetre=90', '/achats' => '/argent', '/plan' => '/parcours'] as $vieux => $neuf) egal("$vieux redirige (302) vers $neuf", [302, $neuf], [get($vieux)[0], lieu(get($vieux))]);
-foreach (['/' => '/', '/suivi' => '/suivi', '/argent' => '/argent', '/parcours' => '/parcours', '/plus' => '/plus', '/admin' => '/plus'] as $pg => $actif) {
+egal('/plus redirige (302) vers l\'accueil', [302, '/'], [get('/plus')[0], lieu(get('/plus'))]);
+foreach (['/' => '/', '/suivi' => '/suivi', '/argent' => '/argent', '/parcours' => '/parcours', '/admin' => '/admin', '/plus/securite' => '/plus/securite'] as $pg => $actif) {
     [, , $h] = get($pg);
     preg_match_all('~<a href="([^"]+)" aria-current="page"~', $h, $m);
     egal("onglet actif sur $pg", [$actif], $m[1]);
 }
 [, , $h] = get('/');
 preg_match('~<nav class="nav"[^>]*>(.*?)</nav>~s', $h, $m);
-egal('5 onglets dans l\'ordre', ['Aujourd\'hui', 'Suivi', 'Argent', 'Parcours', 'Plus'], array_map(fn($x) => html_entity_decode($x, ENT_QUOTES), (preg_match_all('~<span>([^<]+)</span>~', $m[1] ?? '', $mm) ? $mm[1] : [])));
-[, , $h] = get('/plus');
-contient('Plus : Nouveautés en ligne discrète', 'Nouveautés de la version', $h);
+egal('4 onglets dans l\'ordre', ['Aujourd\'hui', 'Suivi', 'Argent', 'Parcours'], array_map(fn($x) => html_entity_decode($x, ENT_QUOTES), (preg_match_all('~<span>([^<]+)</span>~', $m[1] ?? '', $mm) ? $mm[1] : [])));
+preg_match('~<details class="menu-compte".*?</details>~s', $h, $m);
+$menu = $m[0] ?? '';
+egal('menu du compte : 5 liens dans l\'ordre', ['/plus/notifications', '/plus/corriger', '/plus/securite', '/admin', '/plus/changements'], preg_match_all('~<a href="([^"]+)"~', $menu, $mm) ? $mm[1] : []);
+egal('menu du compte : une icône par lien et pour la déconnexion', 6, substr_count($menu, '<svg class="ic"'));
+contient('menu du compte : initiale dans le rond', '<span class="avatar" aria-hidden="true">', $menu);
+contient('menu du compte : déconnexion dans le menu', 'action="/deconnexion"', $menu);
+contient('titres avec icône sur Suivi', 'class="t-ic"', get('/suivi')[2]);
 
 /* ---------- R33 : accueil réorganisé ---------- */
 section('R33');
@@ -473,9 +479,9 @@ sql('DELETE FROM declencheurs WHERE id = ?', [$d42]);
 
 /* ---------- R44 : déconnexion qui efface le téléphone ---------- */
 section('R44');
-[, , $h] = get('/plus');
+[, , $h] = get('/');
 contient('formulaire de déconnexion avec l\'avertissement de file', 'id="deco-reste" role="alert" hidden', $h);
-contient('le message parle des notifications', 'arrête ses notifications', $h);
+contient('le menu dit que le téléphone est effacé', 'Efface les données de ce téléphone', $h);
 $r = post('/deconnexion');
 egal('l\'en-tête efface le cache et le stockage du téléphone', '"cache", "storage"', $r[1]['clear-site-data'][0] ?? null);
 egal('retour à la connexion', '/connexion?sortie=1', lieu($r));

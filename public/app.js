@@ -130,6 +130,14 @@ document.addEventListener('click', (ev) => {
   sortie.textContent = z.dataset.e + ' : ' + z.dataset.v + (z.dataset.l ? ' (objectif ' + z.dataset.l + ')' : '');
 });
 
+// ---------- Menu du compte (R60) : se ferme en touchant ailleurs ou avec Échap ----------
+(() => {
+  const m = $('#menu-compte');
+  if (!m) return;
+  document.addEventListener('click', (ev) => { if (m.open && !m.contains(ev.target)) m.open = false; });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && m.open) { m.open = false; m.querySelector('summary').focus(); } });
+})();
+
 // ---------- Déconnexion (R44) : envoyer la file d'attente d'abord; s'il en reste, demander ----------
 (() => {
   const f = $('#f-deconnexion');

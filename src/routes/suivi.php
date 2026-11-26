@@ -34,7 +34,7 @@ if ($chemin === '/suivi') {
 
     // R01 : la semaine en cours et les 12 dernières semaines
     $sc = semaine_courante();
-    $h .= '<section class="bloc"><h2>Cette semaine</h2>'
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icone('semaine') . 'Cette semaine</h2>'
         . '<p class="gros">' . e($sc['consomme'] . ' sur ' . $sc['limite']) . '</p>'
         . '<meter min="0" max="' . max(1, $sc['limite']) . '" value="' . min(max(1, $sc['limite']), $sc['consomme']) . '"></meter>'
         . '<p>' . ($sc['reste'] >= 0 ? 'Il en reste ' . e((string)$sc['reste']) . ' pour la semaine'
@@ -58,7 +58,7 @@ if ($chemin === '/suivi') {
     if (!in_array($g, $fenetres, true)) $g = in_array(reglage_int('fenetre_graphique'), $fenetres, true) ? reglage_int('fenetre_graphique') : 30;
     $derniers = array_slice($jours, -$g);
     $choix = implode('', array_map(fn($f) => '<a href="/suivi?fenetre=' . $f . '#tendances"' . ($f === $g ? ' aria-current="true"' : '') . '>' . $f . ' jours</a>', $fenetres));
-    $h .= '<section class="bloc" id="tendances"><h2>Tendance</h2><nav class="onglets" aria-label="Période du graphique">' . $choix . '</nav>';
+    $h .= '<section class="bloc" id="tendances"><h2 class="t-ic">' . icone('courbe') . 'Tendance</h2><nav class="onglets" aria-label="Période du graphique">' . $choix . '</nav>';
     if ($g === 30) {
         $h .= barres(array_column($derniers, 'fumees'), array_column($derniers, 'permises'), 'Fumées et objectif par jour, ' . count($derniers) . ' derniers jours', array_map(fn($j) => date_fr($j['jour']), $derniers), moyenne_mobile(array_column($derniers, 'fumees'), 7))
             . '<p class="legende"><span class="l-b">fumées</span><span class="l-lim">objectif</span><span class="l-moy">moyenne sur 7 jours</span><span class="l-trop">au-dessus</span></p>';
@@ -73,7 +73,7 @@ if ($chemin === '/suivi') {
     // R07 : les bons coups, seulement après 14 jours terminés
     if (count($jours) >= 14) {
         $noms = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
-        $h .= '<section class="bloc"><h2>Tes bons coups</h2>';
+        $h .= '<section class="bloc"><h2 class="t-ic">' . icone('trophee') . 'Tes bons coups</h2>';
         $ms = meilleures_semaines(agreger_par_semaine($jours, semaine_debut()), 3);
         if ($ms) {
             $h .= '<h3>Tes meilleures semaines</h3><ul class="liste-simple">';
@@ -98,11 +98,11 @@ if ($chemin === '/suivi') {
     foreach (q('SELECT ts FROM cigarettes WHERE supprimee = 0 AND jour >= ?', [$depuis])->fetchAll() as $c) {
         $heures[intdiv(minutes_locales(ts_utc((string)$c['ts'])), 60)]++;
     }
-    $h .= '<section class="bloc"><h2>Les heures où tu fumes le plus</h2>' . barres($heures, null, 'Cigarettes par heure', array_map(fn($i) => $i . ' h', range(0, 23)), null, [0 => '0 h', 6 => '6 h', 12 => '12 h', 18 => '18 h', 23 => '23 h']) . '</section>';
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icone('horloge') . 'Les heures où tu fumes le plus</h2>' . barres($heures, null, 'Cigarettes par heure', array_map(fn($i) => $i . ' h', range(0, 23)), null, [0 => '0 h', 6 => '6 h', 12 => '12 h', 18 => '18 h', 23 => '23 h']) . '</section>';
 
     $dec = q('SELECT COALESCE(d.nom, \'Pas précisé\') AS nom, COUNT(*) AS n FROM cigarettes c LEFT JOIN declencheurs d ON d.id = c.declencheur_id WHERE c.supprimee = 0 AND c.jour >= ? GROUP BY nom ORDER BY n DESC', [$depuis])->fetchAll();
     $tot = max(1, array_sum(array_column($dec, 'n')));
-    $h .= '<section class="bloc"><h2>Déclencheurs</h2>';
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icone('eclair') . 'Déclencheurs</h2>';
     if (!$dec) $h .= '<p class="vide">Rien de noté encore.</p>';
     else {
         $h .= '<ul class="repartition">';
@@ -112,7 +112,7 @@ if ($chemin === '/suivi') {
     $h .= '</section>';
 
     $env = q("SELECT jour, SUM(resultat = 'resistee') AS ok, SUM(resultat = 'pas_resistee') AS non FROM envies WHERE jour >= ? GROUP BY jour ORDER BY jour DESC LIMIT 14", [$depuis])->fetchAll();
-    $h .= '<section class="bloc"><h2>Envies</h2>';
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icone('envie') . 'Envies</h2>';
     if (!$env) $h .= '<p class="vide">Aucune envie notée. Les boutons « J\'ai une envie » et « J\'ai résisté » les ajoutent ici.</p>';
     else {
         $h .= '<table class="tableau"><thead><tr><th>Jour</th><th>Résistées</th><th>Pas résistées</th></tr></thead><tbody>';
@@ -124,14 +124,14 @@ if ($chemin === '/suivi') {
     // R28 : les réflexions notées après un dépassement
     $refl = q('SELECT e.jour, d.nom, e.note FROM ecarts e LEFT JOIN declencheurs d ON d.id = e.declencheur_id WHERE e.declencheur_id IS NOT NULL OR e.note IS NOT NULL ORDER BY e.jour DESC LIMIT 30')->fetchAll();
     if ($refl) {
-        $h .= '<section class="bloc"><h2>Tes réflexions</h2><p class="petit">Ce qui a pesé les jours au-dessus de l\'objectif.</p><ul class="liste-simple">';
+        $h .= '<section class="bloc"><h2 class="t-ic">' . icone('bulle') . 'Tes réflexions</h2><p class="petit">Ce qui a pesé les jours au-dessus de l\'objectif.</p><ul class="liste-simple">';
         foreach ($refl as $r) $h .= '<li><strong>' . e(date_fr((string)$r['jour'])) . '</strong> : ' . e(implode(', ', array_filter([(string)($r['nom'] ?? ''), (string)($r['note'] ?? '')]))) . '</li>';
         $h .= '</ul></section>';
     }
 
     $zeroOk = array_filter($jours, fn($j) => $j['fumees'] === 0 && $j['zero_confirme']);
     $zeroNon = array_filter($jours, fn($j) => $j['fumees'] === 0 && !$j['zero_confirme']);
-    $h .= '<section class="bloc"><h2>Journées à zéro</h2><p>' . e(pluriel(count($zeroOk), 'journée confirmée', 'journées confirmées')) . ', ' . e(pluriel(count($zeroNon), 'journée sans saisie', 'journées sans saisie')) . '.</p>';
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icone('zero') . 'Journées à zéro</h2><p>' . e(pluriel(count($zeroOk), 'journée confirmée', 'journées confirmées')) . ', ' . e(pluriel(count($zeroNon), 'journée sans saisie', 'journées sans saisie')) . '.</p>';
     if ($zeroNon) {
         $h .= '<p class="petit">Une journée sans saisie compte comme zéro. Si c\'est un oubli, corrige-la :</p><ul class="liste-simple">';
         foreach (array_slice(array_reverse($zeroNon), 0, 10) as $j) $h .= '<li>' . e(date_fr($j['jour'], true)) . ' <a href="/plus/corriger?jour=' . e($j['jour']) . '">Corriger</a> <a href="/?bilan=' . e($j['jour']) . '">Confirmer zéro</a></li>';
@@ -140,7 +140,7 @@ if ($chemin === '/suivi') {
     $h .= '</section>';
 
     $b = q('SELECT b.id, b.nom, b.description, o.jour FROM badges b LEFT JOIN badges_obtenus o ON o.badge_id = b.id WHERE b.actif = 1 OR o.badge_id IS NOT NULL ORDER BY b.ordre, b.id')->fetchAll();
-    $h .= '<section class="bloc" id="etapes"><h2>Étapes</h2><ul class="badges">';
+    $h .= '<section class="bloc" id="etapes"><h2 class="t-ic">' . icone('coeur') . 'Étapes</h2><ul class="badges">';
     foreach ($b as $x) {
         $h .= '<li class="' . ($x['jour'] ? 'obtenu' : '') . '"><strong>' . e($x['nom']) . '</strong><span>' . e($x['description']) . '</span>'
             . ($x['jour'] ? '<em>Obtenu le ' . e(date_fr((string)$x['jour'])) . '</em>' : '') . '</li>';

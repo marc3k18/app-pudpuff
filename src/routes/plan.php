@@ -372,7 +372,7 @@ if ($chemin === '/parcours') {
     if ($l && (int)$l['horaire'] && !in_array($l['methode'], ['D', 'F'], true) && (int)$l['permises'] > 0) {
         $hs = horaire_du_jour($auj, (int)$l['permises']);
         $f = fumees_jour($auj);
-        $h .= '<section class="bloc"><h2>Ton horaire d\'aujourd\'hui</h2><p class="petit">Tu peux déplacer une heure pour aujourd\'hui seulement.</p><ul class="horaire">';
+        $h .= '<section class="bloc"><h2 class="t-ic">' . icone('horloge') . 'Ton horaire d\'aujourd\'hui</h2><p class="petit">Tu peux déplacer une heure pour aujourd\'hui seulement.</p><ul class="horaire">';
         foreach ($hs as $i => $m) {
             $h .= '<li class="' . ($i < $f ? 'pris' : '') . '">' . form('/plan/horaire', '<input type="hidden" name="idx" value="' . $i . '"><input type="time" name="heure" aria-label="Heure ' . ($i + 1) . '" value="' . sprintf('%02d:%02d', intdiv($m, 60), $m % 60) . '">' . bouton('Déplacer', 'lien'), 'form-ligne') . '</li>';
         }
@@ -381,7 +381,7 @@ if ($chemin === '/parcours') {
 
 
     // Choisir ma façon de faire : 4 familles repliées, chaque méthode à 2 touchers
-    $h .= '<section class="bloc" id="methodes"><h2>Choisir ma façon de faire</h2>'
+    $h .= '<section class="bloc" id="methodes"><h2 class="t-ic">' . icone('chemin') . 'Choisir ma façon de faire</h2>'
         . '<p class="petit">Une seule méthode à la fois. Les méthodes par étapes baissent toutes seules une fois choisies, selon le calendrier que tu vois dans l\'aperçu. Tu peux changer de méthode n\'importe quand : le changement commence le lendemain.</p>';
     foreach (FAMILLES as $fa) {
         $enCours = $act && in_array((string)$act['methode'], $fa['methodes'], true);
@@ -397,7 +397,7 @@ if ($chemin === '/parcours') {
 
     // R20 : mes déclencheurs, les 3 plus fréquents des 30 derniers jours, et un plan « quand, alors » pour chacun
     $freq = declencheurs_frequents(3, 30);
-    $h .= '<section class="bloc" id="declencheurs"><h2>Mes déclencheurs</h2>';
+    $h .= '<section class="bloc" id="declencheurs"><h2 class="t-ic">' . icone('eclair') . 'Mes déclencheurs</h2>';
     if (!$freq) $h .= '<p class="vide">Quand tu choisis ce qui a déclenché une cigarette, tes 3 déclencheurs les plus fréquents apparaissent ici.</p>';
     else {
         $h .= '<p class="petit">Les 30 derniers jours. Écris un plan d\'une ligne : il s\'affiche quand tu choisis ce déclencheur, et pendant le minuteur d\'envie.</p>';
@@ -412,7 +412,7 @@ if ($chemin === '/parcours') {
 
     // R19 : les aides pour arrêter, fiches actives seulement (Marc les relit et les active dans l'Administration)
     $fiches = q('SELECT titre, texte, source_nom, source_url FROM fiches_info WHERE actif = 1 ORDER BY ordre, id')->fetchAll();
-    $h .= '<section class="bloc" id="aides"><h2>Les aides pour arrêter</h2>';
+    $h .= '<section class="bloc" id="aides"><h2 class="t-ic">' . icone('bouee') . 'Les aides pour arrêter</h2>';
     if (!$fiches) $h .= '<p class="vide">Les fiches sont en relecture. Elles s\'activent dans l\'Administration, Fiches « Les aides pour arrêter ».</p>';
     foreach ($fiches as $fi) {
         $h .= '<details class="element fiche"><summary>' . e($fi['titre']) . '</summary><p>' . e($fi['texte']) . '</p>'
@@ -421,7 +421,7 @@ if ($chemin === '/parcours') {
     $h .= '<p class="petit">Information seulement, sans conseil de traitement. Pour ce qui te convient : ton pharmacien, ton médecin ou la ligne J\'ARRÊTE.</p></section>';
 
     // Du monde pour m'aider (vient de Plus, Aide)
-    $h .= '<section class="bloc" id="aide"><h2>Du monde pour m\'aider</h2><p>Tu n\'es pas obligé de faire ça seul.</p><ul class="ressources">';
+    $h .= '<section class="bloc" id="aide"><h2 class="t-ic">' . icone('personnes') . 'Du monde pour m\'aider</h2><p>Tu n\'es pas obligé de faire ça seul.</p><ul class="ressources">';
     foreach (q('SELECT nom, telephone, url, details FROM ressources ORDER BY ordre, id')->fetchAll() as $r) {
         $h .= '<li><strong>' . e($r['nom']) . '</strong>';
         if ($r['telephone']) {
@@ -435,10 +435,10 @@ if ($chemin === '/parcours') {
     $h .= '</ul></section>';
 
     // Quand je serai prêt à arrêter (R21 s'y ajoute). R22 : étapes santé visibles en tout temps, repliées.
-    $h .= '<section class="bloc" id="arret"><h2>Quand je serai prêt à arrêter</h2>' . bloc_arret() . bloc_etapes_sante() . '</section>';
+    $h .= '<section class="bloc" id="arret"><h2 class="t-ic">' . icone('fusee') . 'Quand je serai prêt à arrêter</h2>' . bloc_arret() . bloc_etapes_sante() . '</section>';
 
     $p = pause_en_cours();
-    $h .= '<section class="bloc"><h2>Pause</h2>';
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icone('pause') . 'Pause</h2>';
     if ($p) {
         $h .= '<p>' . ((string)$p['debut'] > $auj ? 'Pause prévue à partir de demain' : 'Pause en cours') . ((string)($p['fin'] ?? '') !== '' ? ' jusqu\'au ' . e(date_fr((string)$p['fin'])) : ', jusqu\'à ce que tu reprennes') . '.</p>'
             . form('/plan/reprendre', bouton('Reprendre le plan', 'btn secondaire'));

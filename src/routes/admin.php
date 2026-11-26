@@ -3,6 +3,9 @@ declare(strict_types=1);
 // Administration (plan 10) : tous les réglages, les listes, les corrections, l'export et la remise à zéro.
 
 /** Définition des réglages simples : clé => [libellé, groupe, type, min, max]. Les valeurs sont dans la table reglages. */
+// R60 : icône de chaque groupe de réglages (même style que les titres du reste de l'appli)
+const ICONES_GROUPES = ['Cigarettes' => 'cartouche', 'Plan' => 'plan', 'Saisie' => 'crayon', 'Notifications' => 'cloche', 'Affichage' => 'contraste', 'Journée' => 'horloge', 'Statistiques' => 'progres', 'Sécurité' => 'cle'];
+
 const REGLAGES_DEFS = [
     'marque' => ['Marque', 'Cigarettes', 'texte', 0, 60],
     'reference' => ['Consommation de référence (par jour)', 'Cigarettes', 'int', 1, 80],
@@ -365,17 +368,17 @@ if ($chemin === '/admin') {
         }
         if ($g === 'Saisie') $extra = '<p><a href="/admin/liste/declencheurs">Déclencheurs</a> <a href="/admin/liste/phrases">Phrases d\'encouragement</a> <a href="/admin/liste/trucs">Trucs du minuteur</a></p>';
         if ($g === 'Statistiques') $extra = '<p><a href="/admin/liste/badges">Étapes et badges</a></p>';
-        $bloc = '<section class="bloc" id="' . e($ancre($g)) . '"><h2>' . e($g) . '</h2>'
+        $bloc = '<section class="bloc" id="' . e($ancre($g)) . '"><h2 class="t-ic">' . icone(ICONES_GROUPES[$g] ?? 'reglages') . e($g) . '</h2>'
             . form('/admin/reglages', '<input type="hidden" name="groupe" value="' . e($g) . '">' . implode('', $champs) . bouton('Enregistrer', 'btn'))
             . $extra . '</section>';
         if (in_array($ancre($g), GROUPES_AVANCES, true)) $avance .= $bloc; else $h .= $bloc;
     }
     $obj = q('SELECT nom, montant_cents, actif FROM objectif_epargne WHERE id = 1')->fetch() ?: ['nom' => '', 'montant_cents' => 0, 'actif' => 1];
-    $h .= '<section class="bloc" id="g-epargne"><h2>Objectif d\'épargne</h2>'
+    $h .= '<section class="bloc" id="g-epargne"><h2 class="t-ic">' . icone('tirelire') . 'Objectif d\'épargne</h2>'
         . form('/admin/epargne', champ('nom', 'Pour quoi?', (string)$obj['nom'], 'text', ['maxlength' => '100', 'placeholder' => 'ex. Un voyage']) . champ('montant', 'Montant ($)', $obj['montant_cents'] ? number_format((int)$obj['montant_cents'] / 100, 2, ',', '') : '', 'text', ['inputmode' => 'decimal']) . case_a_cocher('actif', 'Afficher dans Argent', (bool)$obj['actif']) . bouton('Enregistrer', 'btn')) . '</section>';
-    $avance .= '<section class="bloc" id="g-logo"><h2>Logo et icônes</h2><p>' . logo(96) . '</p><p class="petit">PNG, JPEG ou WebP, carré de préférence, 512 pixels ou plus, 4 Mo au plus. Les icônes de l\'appli sont refaites à partir de ce fichier.</p>'
+    $avance .= '<section class="bloc" id="g-logo"><h2 class="t-ic">' . icone('image') . 'Logo et icônes</h2><p>' . logo(96) . '</p><p class="petit">PNG, JPEG ou WebP, carré de préférence, 512 pixels ou plus, 4 Mo au plus. Les icônes de l\'appli sont refaites à partir de ce fichier.</p>'
         . '<form method="post" action="/admin/logo" enctype="multipart/form-data" class="form"><label class="champ" for="f-logo"><span>Nouveau logo</span><input id="f-logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" required></label>' . bouton('Remplacer', 'btn secondaire') . '</form></section>';
-    $avance .= '<section class="bloc" id="g-donnees"><h2>Données</h2><p><a class="btn secondaire" href="/admin/export">Exporter (un CSV par table, sans les secrets)</a></p>'
+    $avance .= '<section class="bloc" id="g-donnees"><h2 class="t-ic">' . icone('telecharger') . 'Données</h2><p><a class="btn secondaire" href="/admin/export">' . icone('telecharger', 20) . 'Exporter (un CSV par table, sans les secrets)</a></p>'
         . '<h3>Remise à zéro</h3><p class="petit">Efface les cigarettes, les envies, les achats, les cartouches, le plan des jours, les étapes obtenues et les envois. Garde les réglages, les phrases et le compte. Un export est fait juste avant.</p>'
         . form('/admin/remise-a-zero', champ('confirmation', 'Écris EFFACER pour confirmer', '', 'text', ['autocomplete' => 'off', 'required' => true]) . bouton('Tout remettre à zéro', 'btn danger'), 'form') . '</section>';
     // R50 : ouvert si on revient d'un enregistrement dans un groupe avancé

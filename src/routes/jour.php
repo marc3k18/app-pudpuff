@@ -286,7 +286,7 @@ function carte_zero(string $jour): string
     $quand = $jour === aujourdhui() ? 'aujourd\'hui' : ($jour === jour_ajoute(aujourdhui(), -1) ? 'hier' : 'le ' . date_fr($jour));
     return '<section class="carte carte-bilan"><h2>' . e(ucfirst($quand)) . ', rien de noté. C\'est bien zéro?</h2>'
         . form('/bilan/zero', '<input type="hidden" name="jour" value="' . e($jour) . '">' . bouton('Oui, zéro', 'btn'), 'form rangee')
-        . '<p><a class="btn secondaire" href="/plus/corriger?jour=' . e($jour) . '">Corriger la journée</a></p></section>';
+        . '<p><a class="btn secondaire" href="/plus/corriger?jour=' . e($jour) . '">' . icone('annuler', 20) . 'Corriger la journée</a></p></section>';
 }
 
 /** Fenêtres de l'écran principal (double tap, minuteur, plus tôt). Remplies par app.js. Le déclencheur n'a plus de fenêtre (R31). */
