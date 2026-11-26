@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 const VERSION_CSS = 15;
-const VERSION_JS = 7;
+const VERSION_JS = 8;
 
 function entetes_securite(): void
 {

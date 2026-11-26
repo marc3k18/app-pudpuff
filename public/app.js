@@ -224,7 +224,8 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     r.setAttribute('aria-label', fum + ' fumées sur ' + perm + ' permises');
     const minute = minLocale(now);
     const ctx = fum > perm ? 'depassement' : (perm > 0 && fum === perm ? 'pile' : (fum === 0 && minute < 660 ? 'matin' : (minute >= 1200 ? 'soir' : 'sous')));
-    $('#j-phrase').textContent = phraseDuJour(ctx);
+    // R24 : le message calculé par le serveur tant que le compteur n'a pas bougé depuis; sinon, les phrases locales (hors ligne aussi)
+    $('#j-phrase').textContent = e.message && e.message.fumees === fum && e.message.texte ? e.message.texte : phraseDuJour(ctx);
     // Temps depuis la dernière
     const der = e.cigs.length ? e.cigs[e.cigs.length - 1].ts : null;
     const pd = $('#j-derniere span');

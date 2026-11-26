@@ -529,6 +529,8 @@ function resume_periode(array $jours, int $joursAVenir, int $objectifAVenir, ?fl
         if ((int)$j['termine']) { $consTermines += (int)$j['fumees']; $nTermines++; } else $nonTermines++;
     }
     $reste = $limite - $consomme;
+    $permTermines = 0;
+    foreach ($jours as $j) if ((int)$j['termine']) $permTermines += (int)$j['permises'];
     $moy = $nTermines > 0 ? $consTermines / $nTermines : ($moyenneSecours ?? 0.0);
     $proj = $consTermines + arrondi($moy * $nonTermines);
     return [
@@ -539,7 +541,65 @@ function resume_periode(array $jours, int $joursAVenir, int $objectifAVenir, ?fl
         'par_jour' => $nonTermines > 0 ? intdiv(max(0, $reste), $nonTermines) : 0,
         'jours_restants' => $nonTermines,
         'projection' => max($consomme, $proj),
+        // R24 : avance sur les jours terminés de la période (objectifs moins fumées), et leur nombre
+        'avance' => $permTermines - $consTermines,
+        'jours_termines' => $nTermines,
     ];
+}
+
+/* ===================== Messages calculés (R24) ===================== */
+
+/**
+ * Gabarits des messages calculés. Chacun ne sert que si son chiffre est vrai et favorable ou neutre.
+ * Aucune comparaison défavorable n'existe (« plus que d'habitude » n'existe pas).
+ */
+const GABARITS_MESSAGES = [
+    'depassement' => 'Aujourd\'hui : {f} sur {p}.',
+    'pile' => 'Pile sur ton objectif : {p} sur {p}.',
+    'envies' => '{n} battue{s} aujourd\'hui.',
+    'habitude' => 'À cette heure-ci, t\'en as {n} de moins que d\'habitude.',
+    'hier' => 'Hier : {hf} sur {hp}, dans l\'objectif.',
+    'semaine' => 'Semaine : {c} sur {l}, t\'as de l\'avance.',
+    'regularite' => '{ok} jours sur {n} dans l\'objectif.',
+];
+
+/**
+ * R24 : messages candidats, du plus prioritaire au moins prioritaire. Chaque élément : ['cle', 'texte', 'phrase' (contexte de la
+ * table de phrases à ajouter, ou null)]. $c : fumees, permises, moy_heure (moyenne des 7 derniers jours à cette heure, ou null),
+ * hier (['fumees', 'permises'] ou null), semaine (résumé de la semaine ou null), regularite ([dans, comptés]), envies (battues
+ * aujourd'hui), minute (heure locale en minutes).
+ */
+function messages_candidats(array $c): array
+{
+    $f = (int)$c['fumees']; $p = (int)$c['permises'];
+    $trop = $f > $p;
+    $g = fn(string $k, array $v) => strtr(GABARITS_MESSAGES[$k], $v);
+    $out = [];
+    if ($trop) $out[] = ['cle' => 'depassement', 'texte' => $g('depassement', ['{f}' => (string)$f, '{p}' => (string)$p]), 'phrase' => 'depassement'];
+    elseif ($p > 0 && $f === $p) $out[] = ['cle' => 'pile', 'texte' => $g('pile', ['{p}' => (string)$p]), 'phrase' => 'pile'];
+    $n = (int)($c['envies'] ?? 0);
+    if ($n >= 1) $out[] = ['cle' => 'envies', 'texte' => $g('envies', ['{n}' => $n === 1 ? '1 envie' : $n . ' envies', '{s}' => $n === 1 ? '' : 's']), 'phrase' => null];
+    $moy = $c['moy_heure'] ?? null;
+    if (!$trop && $moy !== null && (int)floor($moy - $f) >= 1) $out[] = ['cle' => 'habitude', 'texte' => $g('habitude', ['{n}' => (string)(int)floor($moy - $f)]), 'phrase' => null];
+    $h = $c['hier'] ?? null;
+    if ($h !== null && (int)$h['fumees'] <= (int)$h['permises']) $out[] = ['cle' => 'hier', 'texte' => $g('hier', ['{hf}' => (string)(int)$h['fumees'], '{hp}' => (string)(int)$h['permises']]), 'phrase' => null];
+    $s = $c['semaine'] ?? null;
+    if ($s !== null && (int)$s['jours_termines'] >= 1 && (int)$s['avance'] >= 1 && (int)$s['consomme'] <= (int)$s['limite']) {
+        $out[] = ['cle' => 'semaine', 'texte' => $g('semaine', ['{c}' => (string)(int)$s['consomme'], '{l}' => (string)(int)$s['limite']]), 'phrase' => null];
+    }
+    [$ok, $nb] = $c['regularite'] ?? [0, 0];
+    if ($nb >= 2 && $ok * 2 > $nb) $out[] = ['cle' => 'regularite', 'texte' => $g('regularite', ['{ok}' => (string)$ok, '{n}' => (string)$nb]), 'phrase' => null];
+    $m = (int)($c['minute'] ?? 720);
+    $ctx = $trop ? 'depassement' : (($p > 0 && $f === $p) ? 'pile' : (($f === 0 && $m < 660) ? 'matin' : ($m >= 1200 ? 'soir' : 'sous')));
+    $out[] = ['cle' => 'phrase:' . $ctx, 'texte' => '', 'phrase' => $ctx];
+    return $out;
+}
+
+/** R24 : le premier candidat dont la clé diffère de celle d'hier (pas deux jours de suite le même message). */
+function choisir_message(array $candidats, ?string $cleHier): ?array
+{
+    foreach ($candidats as $m) if ($m['cle'] !== $cleHier) return $m;
+    return $candidats[0] ?? null;
 }
 
 /**

@@ -53,6 +53,8 @@ function etat_jour(): array
     }
     $phr = [];
     foreach (q('SELECT contexte, texte FROM phrases WHERE actif = 1')->fetchAll() as $p) $phr[$p['contexte']][] = $p['texte'];
+    // R24 : message calculé à partir des vrais résultats; les phrases ci-dessus servent de repli sur le téléphone
+    $etat['message'] = message_du_jour();
     $etat['phrases'] = $phr;
     $etat['trucs'] = array_column(q('SELECT texte FROM trucs WHERE actif = 1 ORDER BY ordre, id')->fetchAll(), 'texte');
     return $etat;

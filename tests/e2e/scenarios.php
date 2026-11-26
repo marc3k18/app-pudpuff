@@ -349,3 +349,8 @@ $heure = t('2026-12-06 09:00');
 contient('sous H : la question', 'pesé hier', $h);
 absent('sous H : aucune décision proposée', 'On continue le plan normal', $h);
 egal('sous H : aucune prolongation possible', 'continuer', val("SELECT decision FROM ecarts WHERE jour = '2026-12-05'"));
+
+/* ---------- R24 : message dans l'état du jour ---------- */
+section('R24');
+$e = etat_page(get('/')[2]);
+verifie('l\'état du jour porte un message calculé, avec le compteur au moment du calcul', isset($e['message']['texte'], $e['message']['fumees']) && $e['message']['fumees'] === $e['fumees'], $e['message'] ?? null);

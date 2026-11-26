@@ -19,6 +19,7 @@ INSERT IGNORE INTO reglages (cle, valeur) VALUES
  ('fenetre_moyenne', '7'),
  ('semaine_debut', '1'),
  ('date_arret', ''),
+ ('msg_veille', ''),
  ('fenetre_graphique', '30'),
  ('double_tap_s', '3'),
  ('h_duree', '14'),

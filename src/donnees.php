@@ -787,6 +787,66 @@ function verifier_badges(): array
     return $nouveaux;
 }
 
+/* ===================== Messages calculés (R24) ===================== */
+
+/** Moyenne, sur les 7 derniers jours terminés, des cigarettes fumées entre le début de la journée et la même heure qu'en ce moment. */
+function moyenne_a_cette_heure(): ?float
+{
+    $auj = aujourdhui();
+    $ecoule = maintenant() - debut_jour($auj, fuseaux_hist());
+    $jours = array_column(jours_termines(7), 'jour');
+    if (!$jours) return null;
+    $ts = q('SELECT jour, ts FROM cigarettes WHERE supprimee = 0 AND jour BETWEEN ? AND ?', [$jours[0], end($jours)])->fetchAll();
+    $n = array_fill_keys($jours, 0);
+    $lim = [];
+    foreach ($jours as $j) $lim[$j] = debut_jour($j, fuseaux_hist()) + $ecoule;
+    foreach ($ts as $c) if (isset($n[$c['jour']]) && ts_utc((string)$c['ts']) < $lim[$c['jour']]) $n[$c['jour']]++;
+    return array_sum($n) / count($n);
+}
+
+/** Phrase de la table pour un contexte, la même toute la journée (choix selon le jour). '' s'il n'y en a pas. */
+function phrase_du_jour(string $contexte): string
+{
+    $l = array_column(q('SELECT texte FROM phrases WHERE contexte = ? AND actif = 1 ORDER BY id', [$contexte])->fetchAll(), 'texte');
+    if (!$l) return '';
+    return (string)$l[abs(crc32(aujourdhui() . $contexte)) % count($l)];
+}
+
+/**
+ * R24 : message du jour. Premier candidat de messages_candidats() dont la clé diffère de celle d'hier (réglage msg_veille).
+ * Retourne ['cle', 'texte', 'fumees'] : le téléphone ne l'affiche que tant que son compteur vaut encore « fumees ».
+ */
+function message_du_jour(): ?array
+{
+    $auj = aujourdhui();
+    $hier = jour_ajoute($auj, -1);
+    $l = ligne_plan($auj);
+    $fumees = fumees_jour($auj);
+    $term = jours_termines(7);
+    $dern = $term ? end($term) : null;
+    $c = [
+        'fumees' => $fumees, 'permises' => (int)($l['permises'] ?? 0), 'moy_heure' => moyenne_a_cette_heure(),
+        'hier' => $dern && $dern['jour'] === $hier ? ['fumees' => $dern['fumees'], 'permises' => $dern['permises']] : null,
+        'semaine' => semaine_courante(), 'regularite' => regularite($term, 7),
+        'envies' => (int)q("SELECT COUNT(*) FROM envies WHERE jour = ? AND resultat = 'resistee'", [$auj])->fetchColumn(),
+        'minute' => minutes_locales(maintenant()),
+    ];
+    $cands = [];
+    foreach (messages_candidats($c) as $m) {
+        $p = $m['phrase'] !== null ? phrase_du_jour($m['phrase']) : '';
+        $t = trim($m['texte'] . ' ' . $p);
+        if ($t !== '') $cands[] = ['cle' => $m['cle'], 'texte' => $t];
+    }
+    if (!$cands) return null;
+    $v = json_decode(reglage('msg_veille'), true);
+    $v = is_array($v) ? $v : [];
+    $avant = ($v['auj']['jour'] ?? '') === $auj ? ($v['hier'] ?? null) : (($v['auj']['jour'] ?? '') === $hier ? $v['auj'] : null);
+    $m = choisir_message($cands, ($avant['jour'] ?? '') === $hier ? (string)($avant['cle'] ?? '') : null);
+    $neuf = ['hier' => $avant, 'auj' => ['jour' => $auj, 'cle' => $m['cle']]];
+    if ($neuf != $v) reglage_set('msg_veille', (string)json_encode($neuf));
+    return $m + ['fumees' => $fumees];
+}
+
 /* ===================== Phrases d'encouragement (plan 7) ===================== */
 
 function phrase(string $contexte): string

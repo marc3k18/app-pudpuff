@@ -286,6 +286,33 @@ egal('13 n\'est pas une baisse de 10 % (1300 > 1260)', [], badges_atteints(array
 egal('cartouche plus courte que la cible : pas d\'étape', [], badges_atteints([], [['id' => 3, 'type' => 'periode', 'seuil' => 0]], 200, 14, [$per2[0]]));
 egal('objectif de départ à 0 : pas de division, pas d\'étape de baisse', [], badges_atteints($jb2, [['id' => 2, 'type' => 'baisse', 'seuil' => 10]], 200, 0));
 
+section('R24 messages');
+$base = ['fumees' => 9, 'permises' => 14, 'moy_heure' => 11.0, 'hier' => null, 'semaine' => null, 'regularite' => [0, 0], 'envies' => 0, 'minute' => 720];
+egal('9 à midi contre une moyenne de 11 : règle 4', ['habitude', 'À cette heure-ci, t\'en as 2 de moins que d\'habitude.'], [messages_candidats($base)[0]['cle'], messages_candidats($base)[0]['texte']]);
+$trop = messages_candidats(['fumees' => 16, 'permises' => 14, 'moy_heure' => 20.0] + $base);
+egal('16 sur 14 : règle 1 en premier, chiffres seulement', ['depassement', 'Aujourd\'hui : 16 sur 14.', 'depassement'], [$trop[0]['cle'], $trop[0]['texte'], $trop[0]['phrase']]);
+egal('16 sur 14 : jamais la règle 4', false, in_array('habitude', array_column($trop, 'cle'), true));
+egal('pile sur l\'objectif : règle 2', 'pile', messages_candidats(['fumees' => 14] + $base)[0]['cle']);
+egal('envies battues : règle 3, au singulier', '1 envie battue aujourd\'hui.', messages_candidats(['envies' => 1, 'moy_heure' => null] + $base)[0]['texte']);
+egal('envies battues : au pluriel', '2 envies battues aujourd\'hui.', messages_candidats(['envies' => 2, 'moy_heure' => null] + $base)[0]['texte']);
+egal('écart de moins de 1 avec l\'habitude : pas de règle 4', false, in_array('habitude', array_column(messages_candidats(['moy_heure' => 9.6] + $base), 'cle'), true));
+egal('plus que d\'habitude : jamais dit', false, in_array('habitude', array_column(messages_candidats(['moy_heure' => 5.0] + $base), 'cle'), true));
+egal('hier dans l\'objectif : règle 5', 'Hier : 12 sur 14, dans l\'objectif.', messages_candidats(['hier' => ['fumees' => 12, 'permises' => 14], 'moy_heure' => null] + $base)[0]['texte']);
+egal('hier au-dessus : rien sur hier', false, in_array('hier', array_column(messages_candidats(['hier' => ['fumees' => 16, 'permises' => 14]] + $base), 'cle'), true));
+$sem = ['consomme' => 41, 'limite' => 98, 'avance' => 4, 'jours_termines' => 3];
+egal('avance sur la semaine : règle 6', 'Semaine : 41 sur 98, t\'as de l\'avance.', messages_candidats(['semaine' => $sem, 'moy_heure' => null] + $base)[0]['texte']);
+egal('pas d\'avance : rien sur la semaine', false, in_array('semaine', array_column(messages_candidats(['semaine' => ['avance' => -2] + $sem] + $base), 'cle'), true));
+egal('régularité : règle 7', '6 jours sur 7 dans l\'objectif.', messages_candidats(['regularite' => [6, 7], 'moy_heure' => null] + $base)[0]['texte']);
+egal('régularité défavorable (2 sur 7) : rien', false, in_array('regularite', array_column(messages_candidats(['regularite' => [2, 7]] + $base), 'cle'), true));
+egal('toujours une phrase de la table en dernier recours (matin)', 'phrase:matin', array_slice(messages_candidats(['fumees' => 0, 'minute' => 400, 'moy_heure' => null] + $base), -1)[0]['cle']);
+$cands = messages_candidats(['hier' => ['fumees' => 12, 'permises' => 14]] + $base);
+$j1 = choisir_message($cands, null)['cle'];
+$j2 = choisir_message($cands, $j1)['cle'];
+egal('même état deux jours de suite : deux messages différents', true, $j1 !== $j2);
+$reproches = '~trop|encore|dommage|attention|devrais|faut|échec|raté|mauvais|pire|déçu|malheureusement~iu';
+egal('aucun gabarit ne contient de reproche', [], array_keys(array_filter(GABARITS_MESSAGES, fn($t) => preg_match($reproches, $t))));
+egal('resume_periode : avance sur les jours terminés', [4, 3], [resume_periode([$tj(12, 14, 1), $tj(13, 14, 1), $tj(13, 14, 1), $tj(3, 14, 0)], 3, 14, null)['avance'], resume_periode([$tj(12, 14, 1), $tj(13, 14, 1), $tj(13, 14, 1), $tj(3, 14, 0)], 3, 14, null)['jours_termines']]);
+
 /* ======================= Partie 2 : scénarios sur base d'essai ======================= */
 $racine = function_exists('posix_geteuid') && posix_geteuid() === 0;
 if (!$racine) {
@@ -612,6 +639,27 @@ if (!$racine) {
         q("UPDATE badges SET seuil = 99 WHERE type = 'serie' AND seuil = 1");
         verifier_badges();
         egal('une étape déjà obtenue reste obtenue', 1, (int)q("SELECT COUNT(*) FROM badges_obtenus o JOIN badges b ON b.id = o.badge_id WHERE b.type = 'serie' AND b.seuil = 99")->fetchColumn());
+
+        section('R24 sur base');
+        $refaire();
+        $a('2026-12-01 09:00');
+        demarrer_suivi('2026-11-24');
+        for ($i = 0; $i < 7; $i++) { $fumer(jour_ajoute('2026-11-24', $i) . ' 08:00', 6); $fumer(jour_ajoute('2026-11-24', $i) . ' 14:00', 6); }
+        $a('2026-12-01 12:00'); assurer_plan();
+        $fumer('2026-12-01 08:30', 3);
+        $a('2026-12-01 12:00');
+        egal('moyenne à cette heure : 6 avant midi sur 7 jours', 6.0, moyenne_a_cette_heure());
+        $m1 = message_du_jour();
+        egal('3 à midi pour une habitude de 6 : « 3 de moins que d\'habitude »', ['habitude', 'À cette heure-ci, t\'en as 3 de moins que d\'habitude.', 3], [$m1['cle'], $m1['texte'], $m1['fumees']]);
+        egal('même jour : même message', 'habitude', message_du_jour()['cle']);
+        $a('2026-12-02 12:00'); assurer_plan();
+        $fumer('2026-12-02 08:30', 3);
+        $a('2026-12-02 12:00');
+        verifie('lendemain, même état : un autre message', message_du_jour()['cle'] !== 'habitude', message_du_jour());
+        $fumer('2026-12-02 12:00', 20);
+        $a('2026-12-02 12:05');
+        $m3 = message_du_jour();
+        egal('dépassement : chiffres, puis une phrase du contexte', true, str_starts_with($m3['texte'], 'Aujourd\'hui : 23 sur 14.') && strlen($m3['texte']) > 30);
 
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;
