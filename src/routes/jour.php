@@ -215,7 +215,7 @@ if ($chemin === '/') {
     $p = pause_en_cours();
     if ($p) {
         $cartes .= '<section class="carte carte-pause"><p>' . ((string)$p['debut'] > aujourdhui() ? 'Pause prévue à partir de demain' : 'Pause en cours')
-            . ((string)($p['fin'] ?? '') !== '' ? ' jusqu\'au ' . e(date_fr((string)$p['fin'])) : ', jusqu\'à ce que tu reprennes') . '. Ton objectif reste le même pendant la pause.</p>'
+            . ((string)($p['fin'] ?? '') !== '' ? ' jusqu\'au ' . e(rtrim(date_fr((string)$p['fin']), '.')) : ', jusqu\'à ce que tu reprennes') . '. Ton objectif reste le même pendant la pause.</p>'
             . form('/plan/reprendre', bouton('Reprendre le plan', 'btn secondaire'), 'form') . '</section>';
     }
     $corps = $cartes . '<div id="jour" class="jour" data-etat="' . e(json_encode($etat, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . '">'
@@ -265,8 +265,7 @@ function cartes_etapes(): string
     q('UPDATE badges_obtenus SET vu = 1 WHERE vu = 0');
     // Plusieurs étapes d'un coup : une seule carte courte, pour que le compteur reste dans le premier écran (essai à 360 x 640)
     if (count($nouv) > 1) {
-        return '<section class="carte carte-etape"><h2>' . count($nouv) . ' nouvelles étapes</h2><ul class="liste-simple">'
-            . implode('', array_map(fn($b) => '<li>' . e($b['nom']) . '</li>', $nouv)) . '</ul><p><a href="/suivi#etapes">Les voir dans Suivi</a></p></section>';
+        return '<section class="carte carte-etape"><h2>' . count($nouv) . ' nouvelles étapes</h2><p>Dont « ' . e($nouv[0]['nom']) . ' ». <a href="/suivi#etapes">Les voir dans Suivi</a></p></section>';
     }
     $b = $nouv[0];
     // Une phrase du même thème; pas de phrase de série pour une étape d'un seul jour (elle parlerait de « plusieurs jours »)

@@ -41,7 +41,7 @@ if ($chemin === '/suivi') {
             . ($sc['jours_restants'] > 0 ? ', soit ' . e(pluriel($sc['par_jour'], 'par jour', 'par jour')) . ' en moyenne' : '') . '.'
             : e(pluriel(-$sc['reste'], 'de plus que la limite de la semaine', 'de plus que la limite de la semaine')) . '.')
         . ' Au rythme actuel, la semaine finirait autour de ' . e((string)$sc['projection']) . '.</p>'
-        . '<p class="petit">Du ' . e(date_fr($sc['debut'])) . ' au ' . e(date_fr($sc['fin'])) . '. La limite est la somme de tes objectifs de chaque jour.</p>';
+        . '<p class="petit">Du ' . e(date_fr($sc['debut'])) . ' au ' . e(rtrim(date_fr($sc['fin']), '.')) . '. La limite est la somme de tes objectifs de chaque jour.</p>';
     $passees = semaines_passees(12);
     if ($passees) {
         $h .= '<details class="element"><summary>Les semaines d\'avant</summary><table class="tableau"><thead><tr><th>Semaine du</th><th>Fumées</th><th>Limite</th><th>Écart</th></tr></thead><tbody>';
@@ -81,7 +81,7 @@ if ($chemin === '/suivi') {
             $h .= '</ul>';
         }
         $m7 = meilleure_moyenne_7($jours);
-        if ($m7) $h .= '<p>Ta meilleure moyenne sur 7 jours : <strong>' . e(number_format($m7['moyenne'], 1, ',', ' ')) . ' par jour</strong>, du ' . e(date_fr($m7['debut'])) . ' au ' . e(date_fr($m7['fin'])) . '.</p>';
+        if ($m7) $h .= '<p>Ta meilleure moyenne sur 7 jours : <strong>' . e(number_format($m7['moyenne'], 1, ',', ' ')) . ' par jour</strong>, du ' . e(date_fr($m7['debut'])) . ' au ' . e(rtrim(date_fr($m7['fin']), '.')) . '.</p>';
         $pj = moyenne_par_jour_semaine($jours);
         $ordre = semaine_debut() === 1 ? [1, 2, 3, 4, 5, 6, 0] : [0, 1, 2, 3, 4, 5, 6];
         $min = $pj ? min(array_column($pj, 'moyenne')) : null;

@@ -191,7 +191,7 @@ if ($post && $chemin === '/admin/prix') {
         q('INSERT INTO prix_cartouche (effet, prix_cents) VALUES (?, ?) ON DUPLICATE KEY UPDATE prix_cents = VALUES(prix_cents)', [$d, $p]);
         if ($d < aujourdhui()) refiger_couts($d);
     });
-    flash('Prix de cartouche enregistré à partir du ' . date_fr($d) . '.');
+    flash('Prix de cartouche enregistré à partir du ' . rtrim(date_fr($d), '.') . '.');
     retour_admin('g-cigarettes');
 }
 
