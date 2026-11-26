@@ -24,6 +24,7 @@ const REGLAGES_DEFS = [
     'notif_soir_min' => ['Heure du bilan du soir', 'Notifications', 'heure', 0, 1439],
     'notif_achat' => ['Achat attendu bientôt', 'Notifications', 'bool', 0, 1],
     'notif_achat_seuil_jours' => ['Achat attendu : seuil (jours de consommation)', 'Notifications', 'int', 1, 14],
+    'notif_discret' => ['Notifications discrètes (aucun chiffre sur l\'écran verrouillé)', 'Notifications', 'bool', 0, 1],
     'question_declencheur' => ['Demander le déclencheur après chaque cigarette', 'Saisie', 'bool', 0, 1],
     'question_secondes' => ['Temps pour choisir le déclencheur (secondes)', 'Saisie', 'int', 3, 60],
     'double_tap_s' => ['Protection contre le double tap (secondes)', 'Saisie', 'int', 1, 30],

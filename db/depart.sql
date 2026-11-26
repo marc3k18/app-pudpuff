@@ -33,6 +33,7 @@ INSERT IGNORE INTO reglages (cle, valeur) VALUES
  ('notif_soir_min', '1290'),
  ('notif_achat', '1'),
  ('notif_achat_seuil_jours', '1'),
+ ('notif_discret', '0'),
  ('session_jours', '30'),
  ('max_tentatives', '8'),
  ('mdp_min', '10');
