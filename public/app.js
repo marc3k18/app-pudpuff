@@ -14,7 +14,16 @@ const postJson = async (url, data) => {
 const plur = (n, un, plus) => n + ' ' + (Math.abs(n) >= 2 ? plus : un);
 const argent = (c) => (c < 0 ? 'moins ' : '') + (Math.abs(c) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' $';
 const arrondiDiv = (n, d) => (n < 0 ? -1 : 1) * Math.floor((2 * Math.abs(n) + d) / (2 * d));
-const hm = (ms) => { const d = new Date(ms); return d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); };
+// R12 : les heures s'affichent dans le fuseau de l'appli (etat.tz), pas celui du téléphone. tzApp est fixé dès que l'état du jour est lu.
+let tzApp;
+const formats = {};
+/** Minutes depuis minuit, dans le fuseau de l'appli, d'un instant (ms). */
+const minLocale = (ms) => {
+  const f = formats[tzApp || ''] ||= new Intl.DateTimeFormat('fr-CA', { timeZone: tzApp, hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
+  const p = Object.fromEntries(f.formatToParts(new Date(ms)).map((x) => [x.type, x.value]));
+  return (parseInt(p.hour, 10) % 24) * 60 + parseInt(p.minute, 10);
+};
+const hm = (ms) => { const m = minLocale(ms); return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
 const minHm = (m) => { m = ((m % 1440) + 1440) % 1440; return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
 const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 60) return plur(m, 'minute', 'minutes'); const h = Math.floor(m / 60); return h + ' h ' + String(m % 60).padStart(2, '0'); };
 
@@ -149,6 +158,7 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     if (ls && ls.serveur_ts > base.serveur_ts) base = ls; else localStorage.setItem('pudpuff-etat', racine.dataset.etat);
   } catch (_) {}
   let etat = base;
+  tzApp = etat.tz;
   let dernierTap = 0;
 
   /** Applique à l'état du serveur les événements encore dans la file (affichage immédiat, même hors ligne). */
@@ -210,7 +220,7 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     }
     r.innerHTML = h;
     r.setAttribute('aria-label', fum + ' fumées sur ' + perm + ' permises');
-    const minute = new Date().getHours() * 60 + new Date().getMinutes();
+    const minute = minLocale(now);
     const ctx = fum > perm ? 'depassement' : (perm > 0 && fum === perm ? 'pile' : (fum === 0 && minute < 660 ? 'matin' : (minute >= 1200 ? 'soir' : 'sous')));
     $('#j-phrase').textContent = phraseDuJour(ctx);
     // Temps depuis la dernière
@@ -325,6 +335,7 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
       if (refus) bandeau('Une saisie n\'a pas été enregistrée : ' + refus.resultat, null, null, 10000);
       const reste = await fileTout();
       etat = appliquer(j.etat, reste);
+      tzApp = etat.tz;
       try { localStorage.setItem('pudpuff-etat', JSON.stringify(j.etat)); } catch (_) {}
       majHorsLigne(false);
       $('#connexion-requise')?.remove();
@@ -444,21 +455,23 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
   // « J'en ai fumé une plus tôt » : une heure dans la journée logique en cours seulement
   $('#b-plus-tot').addEventListener('click', () => {
     $('#d-plus-tot-err').hidden = true;
-    const n = new Date();
-    $('#d-plus-tot-heure').value = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+    const m = minLocale(Date.now());
+    $('#d-plus-tot-heure').value = String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     ouvrir('#d-plus-tot');
   });
   $('#d-plus-tot-ok').addEventListener('click', () => {
     const v = $('#d-plus-tot-heure').value.split(':');
     if (v.length !== 2) return;
     const now = Date.now();
-    let choisi = null;
-    for (const decal of [0, -1]) {
-      const d = new Date(now);
-      d.setDate(d.getDate() + decal);
-      d.setHours(parseInt(v[0], 10), parseInt(v[1], 10), 0, 0);
-      if (d.getTime() >= etat.debut_ts && d.getTime() <= now) { choisi = d.getTime(); break; }
-    }
+    // R12 : l'instant se calcule à partir du début de la journée logique (etat.debut_ts, à l'heure de coupure),
+    // dans le fuseau de l'appli, puis se corrige d'une heure un jour de changement d'heure.
+    const m = parseInt(v[0], 10) * 60 + parseInt(v[1], 10);
+    let choisi = etat.debut_ts + (((m - etat.coupure) % 1440) + 1440) % 1440 * 60000;
+    let ecart = m - minLocale(choisi);
+    if (ecart > 720) ecart -= 1440;
+    if (ecart < -720) ecart += 1440;
+    choisi += ecart * 60000;
+    if (!(choisi >= etat.debut_ts && choisi <= now && choisi < etat.fin_ts)) choisi = null;
     if (choisi === null) { const e = $('#d-plus-tot-err'); e.textContent = 'Cette heure n\'est pas dans la journée en cours (ou elle est dans le futur).'; e.hidden = false; return; }
     $('#d-plus-tot').close();
     noter({ ts: choisi, plus_tot: true });
