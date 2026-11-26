@@ -136,21 +136,5 @@ if ($chemin === '/progres') {
     }
     $h .= '</ul></section>';
 
-    if (palier_zero_choisi()) {
-        $et = q('SELECT delai_minutes, delai_texte, texte, source_url FROM etapes_sante ORDER BY delai_minutes, ordre')->fetchAll();
-        $der = q('SELECT MAX(ts) FROM cigarettes WHERE supprimee = 0')->fetchColumn();
-        $depuisMin = $der ? intdiv(maintenant() - ts_utc((string)$der), 60) : 0;
-        $h .= '<section class="bloc"><h2>Le jour où tu arrêtes</h2>';
-        if (!$et) $h .= '<p class="vide">Les étapes santé ne sont pas encore remplies. Elles s\'ajoutent dans l\'Administration, avec leur source.</p>';
-        else {
-            $h .= '<ul class="etapes">';
-            foreach ($et as $x) {
-                $h .= '<li class="' . ($der && $depuisMin >= (int)$x['delai_minutes'] ? 'atteinte' : '') . '"><strong>' . e($x['delai_texte']) . '</strong> ' . e($x['texte'])
-                    . ' <a class="source" href="' . e($x['source_url']) . '" rel="noopener noreferrer" target="_blank">Source</a></li>';
-            }
-            $h .= '</ul>';
-        }
-        $h .= '</section>';
-    }
     page('Progrès', $h, '/progres');
 }

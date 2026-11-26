@@ -256,6 +256,26 @@ const DESC_METHODES = [
     'H' => 'Faire durer la cartouche jusqu\'au prochain achat.',
 ];
 
+/**
+ * R22 : « Ce qui change quand on arrête », replié. Les étapes atteintes ne sont mises en évidence
+ * que si l'objectif du jour est 0 (sinon, le temps depuis la dernière cigarette ne veut rien dire ici).
+ */
+function bloc_etapes_sante(): string
+{
+    $et = q('SELECT delai_minutes, delai_texte, texte, source_url FROM etapes_sante ORDER BY delai_minutes, ordre')->fetchAll();
+    $h = '<details class="element" id="etapes-sante"><summary>Ce qui change quand on arrête</summary>';
+    if (!$et) return $h . '<p class="vide">Les étapes santé ne sont pas encore remplies. Elles s\'ajoutent dans l\'Administration, avec leur source.</p></details>';
+    $zero = (int)(ligne_plan(aujourdhui())['permises'] ?? -1) === 0;
+    $der = $zero ? q('SELECT MAX(ts) FROM cigarettes WHERE supprimee = 0')->fetchColumn() : false;
+    $depuisMin = $der ? intdiv(maintenant() - ts_utc((string)$der), 60) : -1;
+    $h .= '<p class="petit">Après la dernière cigarette, selon Santé Canada.</p><ul class="etapes">';
+    foreach ($et as $x) {
+        $h .= '<li class="' . ($der && $depuisMin >= (int)$x['delai_minutes'] ? 'atteinte' : '') . '"><strong>' . e($x['delai_texte']) . '</strong> ' . e($x['texte'])
+            . ' <a class="source" href="' . e($x['source_url']) . '" rel="noopener noreferrer" target="_blank">Source</a></li>';
+    }
+    return $h . '</ul></details>';
+}
+
 if ($chemin === '/plan') redirect('/parcours');
 if ($chemin === '/plus/aide') redirect('/parcours#aide');
 
@@ -329,6 +349,9 @@ if ($chemin === '/parcours') {
         $h .= '</li>';
     }
     $h .= '</ul></section>';
+
+    // Quand je serai prêt à arrêter (R21 s'y ajoute). R22 : étapes santé visibles en tout temps, repliées.
+    $h .= '<section class="bloc" id="arret"><h2>Quand je serai prêt à arrêter</h2>' . bloc_etapes_sante() . '</section>';
 
     $p = pause_en_cours();
     $h .= '<section class="bloc"><h2>Pause</h2>';

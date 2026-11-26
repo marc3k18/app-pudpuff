@@ -215,3 +215,12 @@ $r = post('/plan/apercu', ['m' => 'A', 'depart' => '14', 'n' => '3', 'palier' =>
 egal('aperçu : toujours là', 200, $r[0]);
 contient('aperçu : bouton d\'activation', 'Activer à partir de demain', $r[2]);
 absent('Plus : l\'aide n\'y est plus', 'Aide et ressources', get('/plus')[2]);
+
+/* ---------- R22 : étapes santé ---------- */
+section('R22');
+exec('mariadb pudpuff_test < ' . escapeshellarg($racine . '/db/migrations/001_etapes_sante.sql'));
+[, , $h] = get('/parcours');
+contient('méthode 0 à 14 : la section apparaît, repliée', '<details class="element" id="etapes-sante"><summary>Ce qui change quand on arrête</summary>', $h);
+contient('avec la source', 'cesser-fumer.html', $h);
+absent('pas d\'étape mise en évidence sous un objectif de 14', 'class="atteinte"', $h);
+absent('Progrès : la section n\'y est plus', 'Le jour où tu arrêtes', get('/progres')[2]);
