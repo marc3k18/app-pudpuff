@@ -186,3 +186,16 @@ egal('prix antidaté : aucun changement avant la confirmation', [$avant, 1], [sq
 post('/admin/prix', ['prix' => '130,00', 'effet' => '2026-12-02', 'confirmer' => '1']);
 egal('après confirmation : journées du 2 au 4 recalculées', [12000, 13000, 13000, 13000], array_map('intval', array_column(sql("SELECT prix_cents FROM plan_jours WHERE termine = 1 ORDER BY jour"), 'prix_cents')));
 contient('explication dans l\'Administration', 'Sert tant qu\'aucun achat n\'est noté', get('/admin')[2]);
+
+/* ---------- R16 : courbes d'argent ---------- */
+section('R16');
+absent('moins de 7 jours terminés : pas de courbes', 'Argent cumulé depuis le jour 1', get('/argent')[2]);
+$heure = t('2026-12-10 09:00');
+fumer(t('2026-12-09 10:00'), 12);
+[, , $h] = get('/argent');
+contient('après 7 jours terminés : courbes', 'Argent cumulé depuis le jour 1', $h);
+preg_match('~Depuis le jour 1</th><td>([^<]+)</td><td>([^<]+)</td>~u', $h, $m);
+preg_match_all('~<text class="t fin c-(dep|ref)"[^>]*>([^<]+)</text>~u', $h, $fins);
+egal('dernière valeur de la courbe du dépensé = total dépensé du tableau', $m[1] ?? 'absent', $fins[2][0] ?? 'absent');
+$dec = fn(string $s) => (int)preg_replace('~\D~', '', $s);
+egal('écart entre les courbes = économie du tableau', $dec($m[2] ?? '0'), $dec($fins[2][1] ?? '0') - $dec($fins[2][0] ?? '0'));

@@ -6,7 +6,7 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 8;
+const VERSION_CSS = 9;
 const VERSION_JS = 5;
 
 function entetes_securite(): void
@@ -171,4 +171,29 @@ function barres(array $vals, ?array $limites = null, string $titre = '', array $
         $s .= '<text class="t" x="0" y="' . ($h + 13) . '">' . e($etiquettes[0]) . '</text><text class="t" x="' . $w . '" y="' . ($h + 13) . '" text-anchor="end">' . e($etiquettes[$n - 1]) . '</text>';
     }
     return $s . '</svg>';
+}
+
+/**
+ * R16 : courbes cumulées en SVG (sans style en ligne). $series : [['nom', 'classe', 'valeurs' (cents)]], même longueur.
+ * La dernière valeur de chaque courbe est écrite en texte au bout, et la légende est en texte.
+ */
+function courbes(array $series, array $etiquettes, string $titre): string
+{
+    $n = count($etiquettes);
+    if ($n < 2 || $series === []) return '<p class="vide">Pas encore assez de jours.</p>';
+    $max = 1;
+    foreach ($series as $se) $max = max($max, ...array_map('intval', $se['valeurs']));
+    $w = 320; $h = 120; $dx = $w / ($n - 1);
+    $s = '<svg class="graph courbes" viewBox="0 0 ' . ($w + 70) . ' ' . ($h + 18) . '" role="img" aria-label="' . e($titre) . '">';
+    $leg = '';
+    foreach ($series as $se) {
+        $pts = [];
+        foreach (array_values($se['valeurs']) as $i => $v) $pts[] = round($i * $dx, 1) . ',' . round($h - $h * (int)$v / $max + 2, 1);
+        $der = (int)end($se['valeurs']);
+        $s .= '<polyline class="' . e($se['classe']) . '" points="' . implode(' ', $pts) . '"/>'
+            . '<text class="t fin ' . e($se['classe']) . '" x="' . ($w + 4) . '" y="' . round($h - $h * $der / $max + 6, 1) . '">' . e(argent($der)) . '</text>';
+        $leg .= '<span class="l-' . e($se['classe']) . '">' . e($se['nom']) . ' : ' . e(argent($der)) . '</span>';
+    }
+    $s .= '<text class="t" x="0" y="' . ($h + 16) . '">' . e($etiquettes[0]) . '</text><text class="t" x="' . $w . '" y="' . ($h + 16) . '" text-anchor="end">' . e($etiquettes[$n - 1]) . '</text></svg>';
+    return $s . '<p class="legende">' . $leg . '</p>';
 }

@@ -97,6 +97,22 @@ if ($chemin === '/argent') {
         . '<p>Payé en achats depuis le jour 1 : <strong>' . e(argent($ra['paye'])) . '</strong></p>'
         . '<p class="petit">C\'est ce qui est sorti de tes poches. Le reste du tableau suit ce que t\'as fumé.</p>'
         . '</section>';
+    // R16 : deux courbes cumulées (dépensé, et ce que la référence aurait coûté) et le dépensé par semaine, après 7 jours terminés.
+    // La journée en cours s'ajoute aux deux courbes pour son dépensé seulement : l'écart entre les deux reste l'économie du tableau.
+    $tj = jours_termines();
+    if (count($tj) >= 7) {
+        $cumD = []; $cumR = []; $d = 0; $r = 0; $et = [];
+        foreach ($tj as $j) { $d += $j['depense']; $r += $j['depense'] + $j['sauve']; $cumD[] = $d; $cumR[] = $r; $et[] = date_fr($j['jour']); }
+        $cumD[] = $d + $ra['aujourdhui']['depense']; $cumR[] = $r + $ra['aujourdhui']['depense']; $et[] = 'aujourd\'hui';
+        $sem = agreger_par_semaine(array_map(fn($j) => ['jour' => $j['jour'], 'fumees' => $j['depense'], 'permises' => $j['depense'] + $j['sauve']], $tj), semaine_debut());
+        $h .= '<section class="bloc"><h2>Depuis le jour 1</h2>'
+            . courbes([['nom' => 'Ce que t\'as dépensé', 'classe' => 'c-dep', 'valeurs' => $cumD], ['nom' => 'À ' . $ref . ' par jour, ça aurait coûté', 'classe' => 'c-ref', 'valeurs' => $cumR]], $et, 'Argent cumulé depuis le jour 1')
+            . '<p class="petit">L\'écart entre les deux courbes, c\'est l\'économie par rapport à avant : ' . e(argent(end($cumR) - end($cumD))) . '.</p>'
+            . '<h3>Dépensé par semaine</h3>'
+            . barres(array_map(fn($x) => intdiv((int)$x['fumees'], 100), $sem), array_map(fn($x) => intdiv((int)$x['permises'], 100), $sem), 'Dépensé par semaine, en dollars', array_map(fn($x) => 'sem. du ' . date_fr($x['debut']), $sem))
+            . '<p class="legende"><span class="l-b">dépensé (en $)</span><span class="l-lim">à ' . $ref . ' par jour</span></p></section>';
+    }
+
     $h .= '<section class="bloc" id="achat"><h2>Noter un achat</h2>' . formulaire_achat($val) . '</section>';
 
     // Ta cartouche (vient de Progrès) : durée au rythme moyen et cible
