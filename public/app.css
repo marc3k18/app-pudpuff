@@ -306,3 +306,9 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .bandeau { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 0; max-height: 0; overflow: hidden; margin-bottom: 0; border-radius: var(--rayon); background: var(--fond-3); padding: 0 1rem; transition: max-height .2s ease-out; }
 .bandeau.visible { max-height: 6rem; padding: .35rem .5rem .35rem 1rem; margin-bottom: .5rem; }
 .bandeau .lien { color: var(--texte); font-weight: 700; }
+
+/* ---------- Historique du jour (R02) : replié, une ligne par cigarette ---------- */
+.historique summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--texte-2); }
+.historique ul { list-style: none; padding: 0; margin: 0 0 .5rem; }
+.historique li { display: grid; grid-template-columns: 4.5rem 1fr auto; align-items: center; gap: .5rem; border-bottom: 1px solid var(--trait); }
+.historique li strong { font-variant-numeric: tabular-nums; }

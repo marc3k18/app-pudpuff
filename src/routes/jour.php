@@ -8,8 +8,9 @@ function etat_jour(): array
     $auj = aujourdhui();
     $l = ligne_plan($auj);
     $permises = $l ? (int)$l['permises'] : 0;
-    $cigs = q('SELECT uuid, ts FROM cigarettes WHERE jour = ? AND supprimee = 0 ORDER BY ts, id', [$auj])->fetchAll();
-    $liste = array_map(fn($c) => ['uuid' => $c['uuid'], 'ts' => ts_utc((string)$c['ts']) * 1000], $cigs);
+    $cigs = q('SELECT uuid, ts, declencheur_id, moment_id FROM cigarettes WHERE jour = ? AND supprimee = 0 ORDER BY ts, id', [$auj])->fetchAll();
+    $liste = array_map(fn($c) => ['uuid' => $c['uuid'], 'ts' => ts_utc((string)$c['ts']) * 1000,
+        'declencheur_id' => $c['declencheur_id'] === null ? null : (int)$c['declencheur_id'], 'moment_id' => $c['moment_id'] === null ? null : (int)$c['moment_id']], $cigs);
     $fumees = count($liste);
     $f = fuseau_du_jour($auj, fuseaux_hist());
     $lever = reglage_int('lever_min');
@@ -36,6 +37,9 @@ function etat_jour(): array
     $etat['semaine'] = semaine_courante();
     $etat['cartouche'] = $dc ? ['pct' => $dc['pct'], 'fin_projetee' => $dc['fin_projetee'], 'fin_projetee_txt' => $dc['fin_projetee'] ? date_fr($dc['fin_projetee']) : null, 'jour1' => $dc['jour1'], 'jour1_txt' => date_fr($dc['jour1']), 'reste' => $dc['reste'], 'cible' => $dc['cible'], 'cible_txt' => date_fr($dc['cible']), 'jours' => $dc['jours'], 'par_jour' => $dc['par_jour'], 'depasse' => $dc['depasse'], 'budget' => $dc['budget']] : null;
     $etat['declencheurs'] = q('SELECT id, nom FROM declencheurs WHERE actif = 1 ORDER BY ordre, id')->fetchAll();
+    // R02 : tous les noms, actifs ou non, pour l'historique du jour (un déclencheur désactivé depuis garde son nom)
+    $etat['noms_declencheurs'] = array_column(q('SELECT id, nom FROM declencheurs')->fetchAll(), 'nom', 'id');
+    $etat['noms_moments'] = array_column(q('SELECT id, nom FROM moments')->fetchAll(), 'nom', 'id');
     if (($l['methode'] ?? '') === 'F') {
         $moments = moments_actifs();
         $depart = array_sum(array_map(fn($m) => (int)$m['quantite'], $moments));
@@ -197,6 +201,7 @@ if ($chemin === '/') {
         . '<div class="quoi" id="j-quoi" hidden><p id="j-quoi-titre">C\'était quoi?</p><div class="puces" id="j-quoi-choix"></div></div>'
         . '<section class="infos">'
         . '<p id="j-derniere" class="info">' . icone('horloge', 18) . '<span></span></p>'
+        . '<details class="historique" id="j-historique"><summary id="j-historique-titre">Aujourd\'hui</summary><ul id="j-historique-liste"></ul></details>'
         . '<p id="j-prochaine" class="info" hidden>' . icone('horloge', 18) . '<span></span></p>'
         . '<div id="j-moments" class="moments" hidden></div>'
         . '</section>'

@@ -159,8 +159,12 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     for (const ev of file) {
       if (ev.type === 'cigarette' && !connus.has(ev.uuid)) {
         connus.add(ev.uuid);
-        if (ev.ts >= e.debut_ts && ev.ts < e.fin_ts) e.cigs.push({ uuid: ev.uuid, ts: ev.ts });
+        if (ev.ts >= e.debut_ts && ev.ts < e.fin_ts) e.cigs.push({ uuid: ev.uuid, ts: ev.ts, declencheur_id: ev.declencheur_id ?? null, moment_id: ev.moment_id ?? null });
         delta++;
+      } else if (ev.type === 'preciser') {
+        // R02 : le déclencheur choisi s'affiche tout de suite dans l'historique, même hors ligne
+        const c = e.cigs.find((x) => x.uuid === ev.uuid);
+        if (c) { if ('declencheur_id' in ev) c.declencheur_id = ev.declencheur_id; if ('moment_id' in ev) c.moment_id = ev.moment_id; }
       } else if (ev.type === 'annuler') {
         const i = ev.cible ? e.cigs.findIndex((c) => c.uuid === ev.cible) : e.cigs.length - 1;
         if (i >= 0) { e.cigs.splice(i, 1); delta--; }
@@ -213,6 +217,26 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     const der = e.cigs.length ? e.cigs[e.cigs.length - 1].ts : null;
     const pd = $('#j-derniere span');
     pd.innerHTML = der ? 'Dernière il y a <strong>' + duree(now - der) + '</strong> (' + hm(der) + ')' : 'Aucune cigarette notée aujourd\'hui.';
+    // R02 : historique du jour, replié par défaut. Les noms passent par textContent.
+    $('#j-historique-titre').textContent = 'Aujourd\'hui : ' + plur(fum, 'cigarette', 'cigarettes');
+    const ul = $('#j-historique-liste');
+    ul.replaceChildren();
+    for (const cig of e.cigs.slice().reverse()) {
+      const li = document.createElement('li');
+      const quand = document.createElement('strong');
+      quand.textContent = hm(cig.ts);
+      const quoi = document.createElement('span');
+      const nd = e.noms_declencheurs || {}, nm = e.noms_moments || {};
+      quoi.textContent = (cig.moment_id != null && nm[cig.moment_id]) || (cig.declencheur_id != null && nd[cig.declencheur_id]) || 'Pas précisé';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'lien danger';
+      b.textContent = 'Retirer';
+      b.addEventListener('click', () => retirer(cig));
+      li.append(quand, quoi, b);
+      ul.appendChild(li);
+    }
+    $('#j-historique').hidden = fum === 0;
     // Méthode D : compte à rebours. Horaire planifié : prochaine heure prévue.
     const pr = $('#j-prochaine');
     pr.hidden = true;

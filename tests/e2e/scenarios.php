@@ -94,3 +94,15 @@ fumer(t('2026-12-07 10:00'), 16);
 contient('« 6 sur 7 » dans l\'objectif', '6 sur 7', $h);
 absent('pas de « 0 jour » à l\'écran', '0 jour<', $h);
 absent('pas de série en cours affichée sous 2', 'Série en cours', $h);
+
+/* ---------- R02 : historique du jour ---------- */
+section('R02');
+$dec = (int)val("SELECT id FROM declencheurs WHERE nom = 'Stress'");
+api('/api/evenements', ['evenements' => [['type' => 'cigarette', 'uuid' => uuid(), 'ts' => $heure * 1000, 'declencheur_id' => $dec]]]);
+sql("UPDATE declencheurs SET actif = 0 WHERE id = ?", [$dec]);
+[, , $h] = get('/');
+$e = etat_page($h);
+contient('historique dépliable sur l\'accueil', 'id="j-historique"', $h);
+egal('chaque cigarette du jour porte son déclencheur', $dec, end($e['cigs'])['declencheur_id'] ?? null);
+egal('un déclencheur désactivé depuis garde son nom', 'Stress', $e['noms_declencheurs'][$dec] ?? null);
+sql("UPDATE declencheurs SET actif = 1 WHERE id = ?", [$dec]);
