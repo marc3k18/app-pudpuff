@@ -88,7 +88,7 @@ body {
   color: var(--texte);
   font: 400 1.0625rem/1.5 "Bricolage", system-ui, sans-serif;
   font-variation-settings: "opsz" 14;
-  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .visuel-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -144,15 +144,15 @@ small, .petit { color: var(--texte-2); font-size: .9rem; }
 
 main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 
+/* R61 : onglets en haut, sous le logo, comme Tchin; l'onglet actif est souligné */
 .nav {
-  position: fixed; inset: auto 0 0 0; z-index: 20;
   display: grid; grid-template-columns: repeat(4, 1fr);
-  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--fond-2); border-top: 1px solid var(--trait);
+  max-width: 36rem; margin: 0 auto .5rem; padding: 0 .5rem;
+  border-bottom: 1px solid var(--trait);
 }
-.nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--texte-2); text-decoration: none; font-size: .75rem; }
-.nav a[aria-current="page"] { color: var(--lien); }
+.nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: .35rem .2rem .5rem; color: var(--texte-2); text-decoration: none; font-size: .85rem; }
+.nav a[aria-current="page"] { color: var(--texte); font-weight: 650; box-shadow: inset 0 -3px 0 var(--filtre); }
+.nav a[aria-current="page"] .ic { color: var(--filtre); }
 .nav a[aria-current="page"] .ic { stroke-width: 2.4; }
 
 /* ---------- Blocs ---------- */
@@ -236,9 +236,9 @@ meter::-webkit-meter-even-less-good-value { background: var(--depasse); border-r
 /* ---------- Actions : à portée de pouce. En fixe, les deux gestes fréquents sur une rangée (R33, moins de 170 px avec la barre du bas) ---------- */
 .actions {
   position: fixed; z-index: 15; left: 0; right: 0;
-  bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  bottom: 0;
   background: linear-gradient(to top, var(--fond) 80%, transparent);
-  padding: .9rem 1rem .5rem;
+  padding: .9rem 1rem calc(.6rem + env(safe-area-inset-bottom));
 }
 .actions > * { max-width: 34rem; margin-left: auto; margin-right: auto; }
 .actions-rangee { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }

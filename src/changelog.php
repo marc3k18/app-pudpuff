@@ -2,9 +2,13 @@
 declare(strict_types=1);
 // Journal des changements de Pu d'Puff!. La première entrée donne APP_VERSION; le CACHE de public/sw.js doit contenir pudpuff-v suivi de cette version.
 
-const APP_VERSION = '1.2.0';
+const APP_VERSION = '1.2.1';
 
 const CHANGEMENTS = [
+    ['1.2.1', '2026-11-26', [
+        'Les onglets Aujourd\'hui, Suivi, Argent et Parcours sont maintenant en haut, sous le logo, comme dans Tchin.',
+        'Les deux gros boutons de l\'accueil restent au bas de l\'écran, à portée de pouce.',
+    ]],
     ['1.2.0', '2026-11-26', [
         'Nouveau menu en haut à droite, avec ton initiale : Notifications, Corriger une journée, Sécurité, Administration, Nouveautés et Me déconnecter.',
         'La barre du bas garde 4 onglets : Aujourd\'hui, Suivi, Argent et Parcours.',

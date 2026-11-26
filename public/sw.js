@@ -1,6 +1,6 @@
 // Service worker de Pu d'Puff! : coquille de l'appli en cache (hors ligne), notifications.
-const CACHE = 'pudpuff-v1.2.0';
-const STATIC = ['/app.css?v=25', '/app.js?v=13', '/bricolage.woff2'];
+const CACHE = 'pudpuff-v1.2.1';
+const STATIC = ['/app.css?v=26', '/app.js?v=13', '/bricolage.woff2'];
 const COQUILLE = '/';
 
 self.addEventListener('install', (e) => {

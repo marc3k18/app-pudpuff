@@ -288,6 +288,7 @@ foreach (['/' => '/', '/suivi' => '/suivi', '/argent' => '/argent', '/parcours' 
     egal("onglet actif sur $pg", [$actif], $m[1]);
 }
 [, , $h] = get('/');
+verifie('[R61] onglets en haut : la barre vient juste après l\'en-tête, avant le contenu', (bool)preg_match('~</header><nav class="nav"[^>]*>.*?</nav><main~s', $h));
 preg_match('~<nav class="nav"[^>]*>(.*?)</nav>~s', $h, $m);
 egal('4 onglets dans l\'ordre', ['Aujourd\'hui', 'Suivi', 'Argent', 'Parcours'], array_map(fn($x) => html_entity_decode($x, ENT_QUOTES), (preg_match_all('~<span>([^<]+)</span>~', $m[1] ?? '', $mm) ? $mm[1] : [])));
 preg_match('~<details class="menu-compte".*?</details>~s', $h, $m);

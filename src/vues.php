@@ -6,7 +6,7 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 25;
+const VERSION_CSS = 26;
 const VERSION_JS = 13;
 
 function entetes_securite(): void
@@ -86,7 +86,7 @@ function page(string $titre, string $corps, string $actif = '', array $opts = []
     $c = compte();
     $nav = '';
     if ($c && empty($opts['sans_nav'])) {
-        // R32, R60 : 4 sections; le reste est dans le menu du compte en haut. Les anciennes adresses (/progres, /achats, /plan) redirigent vers les nouvelles.
+        // R32, R60, R61 : 4 sections en haut sous le logo, comme Tchin; le reste est dans le menu du compte. Les anciennes adresses (/progres, /achats, /plan) redirigent vers les nouvelles.
         $liens = ['/' => ['jour', 'Aujourd\'hui'], '/suivi' => ['progres', 'Suivi'], '/argent' => ['achats', 'Argent'], '/parcours' => ['plan', 'Parcours']];
         foreach ($liens as $href => [$ic, $tx]) {
             $on = $actif === $href ? ' aria-current="page"' : '';
@@ -112,8 +112,8 @@ function page(string $titre, string $corps, string $actif = '', array $opts = []
         . '<link rel="preload" href="/bricolage.woff2" as="font" type="font/woff2" crossorigin>'
         . '<link rel="stylesheet" href="/app.css?v=' . VERSION_CSS . '"><script src="/app.js?v=' . VERSION_JS . '" defer></script></head>'
         . '<body class="' . e($opts['classe'] ?? '') . '">' . sprite()
-        . ($c && empty($opts['sans_nav']) ? '<header class="haut"><a class="marque" href="/">' . logo(36) . '<span>' . e(APP_NOM) . '</span></a><div class="outils"><span class="hors-ligne" id="hors-ligne" hidden>' . icone('hors', 18) . 'Hors ligne</span>' . menu_compte($c) . '</div></header>' : '')
-        . '<main id="contenu">' . $flash . $corps . '</main>' . $nav . '</body></html>';
+        . ($c && empty($opts['sans_nav']) ? '<header class="haut"><a class="marque" href="/">' . logo(36) . '<span>' . e(APP_NOM) . '</span></a><div class="outils"><span class="hors-ligne" id="hors-ligne" hidden>' . icone('hors', 18) . 'Hors ligne</span>' . menu_compte($c) . '</div></header>' . $nav : '')
+        . '<main id="contenu">' . $flash . $corps . '</main></body></html>';
     exit;
 }
 
