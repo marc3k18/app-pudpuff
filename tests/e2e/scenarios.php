@@ -399,3 +399,18 @@ section('R36');
 contient('la page précharge la police WOFF2', 'href="/bricolage.woff2" as="font" type="font/woff2"', $h);
 $taille = filesize(__DIR__ . '/../../public/bricolage.woff2');
 verifie('police de moins de 150 Ko', $taille !== false && $taille < 150 * 1024, $taille);
+
+/* ---------- R50 : réglages avancés repliés ---------- */
+section('R50');
+[, , $h] = get('/admin');
+contient('bloc « Réglages avancés » replié', '<details class="avances"><summary>Réglages avancés', $h);
+$pos = strpos($h, '<details class="avances"');
+verifie('Sécurité est dans le bloc avancé', $pos !== false && strpos($h, 'id="g-securite"') > $pos);
+verifie('Notifications reste visible', strpos($h, 'id="g-notifications"') < $pos);
+contient('les fiches restent accessibles dans le groupe Plan', 'href="/admin/liste/fiches_info"', substr($h, 0, $pos));
+$r = post('/admin/reglages', ['groupe' => 'Sécurité', 'max_tentatives' => '6']);
+egal('retour sur le groupe Sécurité', '/admin#g-securite', lieu($r));
+[, , $h] = get('/admin');
+contient('le bloc avancé est ouvert au retour', '<details class="avances" open>', $h);
+[, , $h] = get('/admin');
+contient('puis refermé à la visite suivante', '<details class="avances"><summary>', $h);

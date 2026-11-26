@@ -413,3 +413,8 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 
 /* ---------- Raccourci « J'en ai fumé une » (R38) ---------- */
 .btn-fume.evidence { outline: 4px solid var(--lien); outline-offset: 3px; }
+
+/* ---------- Administration : réglages avancés repliés (R50) ---------- */
+.avances { margin: 1rem 0; }
+.avances > summary { cursor: pointer; padding: .8rem 1rem; border: 1px solid var(--trait); border-radius: var(--rayon); font-weight: 600; }
+.avances[open] > summary { margin-bottom: .5rem; }

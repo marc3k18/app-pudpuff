@@ -88,6 +88,24 @@ function champ_liste(string $nom, string $type, mixed $val, string $libelle): st
     };
 }
 
+/* ---------- R50 : réglages avancés repliés ---------- */
+
+/** Ancre d'un groupe de réglages (« Sécurité » donne « g-securite »). */
+function ancre_groupe(string $g): string
+{
+    return 'g-' . strtolower(strtr($g, ['é' => 'e', 'è' => 'e', ' ' => '-']));
+}
+
+/** Groupes repliés sous « Réglages avancés ». */
+const GROUPES_AVANCES = ['g-journee', 'g-statistiques', 'g-securite', 'g-logo', 'g-donnees'];
+
+/** Retour à un groupe de l'Administration après un enregistrement; le bloc avancé s'ouvre s'il le contient. */
+function retour_admin(string $ancre): never
+{
+    if (in_array($ancre, GROUPES_AVANCES, true)) $_SESSION['admin_ouvert'] = 1;
+    redirect('/admin#' . $ancre);
+}
+
 /* ---------- Actions ---------- */
 
 if ($post && $chemin === '/admin/reglages') {
@@ -114,7 +132,7 @@ if ($post && $chemin === '/admin/reglages') {
         foreach ($nouv as $k => $v) reglage_set($k, $v);
         flash('Réglages enregistrés.');
     }
-    redirect('/admin#g-' . rawurlencode($groupe));
+    retour_admin(ancre_groupe($groupe));
 }
 
 if ($post && $chemin === '/admin/fuseau') {
@@ -123,13 +141,13 @@ if ($post && $chemin === '/admin/fuseau') {
     if (!in_array($tz, DateTimeZone::listIdentifiers(), true) || $c === null) flash('Fuseau ou heure invalide.');
     elseif (($pb = probleme_horaire(reglage_int('lever_min'), reglage_int('coucher_min'), $c)) !== null) flash($pb);
     else { changer_fuseau($tz, $c); flash('Changement prévu pour demain (prochain jour logique).'); }
-    redirect('/admin#g-journee');
+    retour_admin('g-journee');
 }
 
 if ($post && $chemin === '/admin/prix') {
     $p = prix_en_cents($_POST['prix'] ?? '');
     $d = (string)($_POST['effet'] ?? '');
-    if (!is_int($p) || $p <= 0 || !date_valide($d)) { flash('Prix ou date invalide.'); redirect('/admin#g-cigarettes'); }
+    if (!is_int($p) || $p <= 0 || !date_valide($d)) { flash('Prix ou date invalide.'); retour_admin('g-cigarettes'); }
     // R17 : une date passée réécrit des journées terminées : aperçu et confirmation d'abord, rien n'est changé avant
     if ($d < aujourdhui() && empty($_POST['confirmer'])) {
         $eff = effet_prix_passe($d, $p);
@@ -147,7 +165,7 @@ if ($post && $chemin === '/admin/prix') {
         if ($d < aujourdhui()) refiger_couts($d);
     });
     flash('Prix de cartouche enregistré à partir du ' . date_fr($d) . '.');
-    redirect('/admin#g-cigarettes');
+    retour_admin('g-cigarettes');
 }
 
 if ($post && $chemin === '/admin/periode') {
@@ -162,7 +180,7 @@ if ($post && $chemin === '/admin/periode') {
         });
         flash('Période corrigée.');
     } else flash('Valeurs invalides.');
-    redirect('/admin#g-plan');
+    retour_admin('g-plan');
 }
 
 if ($post && $chemin === '/admin/epargne') {
@@ -172,7 +190,7 @@ if ($post && $chemin === '/admin/epargne') {
         q('INSERT INTO objectif_epargne (id, nom, montant_cents, actif) VALUES (1, ?, ?, ?) ON DUPLICATE KEY UPDATE nom = VALUES(nom), montant_cents = VALUES(montant_cents), actif = VALUES(actif)', [$nom, $m, ($_POST['actif'] ?? '1') === '1' ? 1 : 0]);
         flash('Objectif d\'épargne enregistré.');
     } else flash('Nom et montant requis.');
-    redirect('/admin#g-epargne');
+    retour_admin('g-epargne');
 }
 
 if ($post && preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LISTES[$mm[1]])) {
@@ -229,7 +247,7 @@ if ($post && $chemin === '/admin/logo') {
         if (!move_uploaded_file((string)$f['tmp_name'], $dest)) flash('Enregistrement impossible.');
         else { icones_generer($dest); flash('Logo et icônes remplacés.'); }
     }
-    redirect('/admin#g-logo');
+    retour_admin('g-logo');
 }
 
 if ($chemin === '/admin/export') {
@@ -259,7 +277,7 @@ if ($chemin === '/admin/export') {
 if ($post && $chemin === '/admin/remise-a-zero') {
     if (trim((string)($_POST['confirmation'] ?? '')) !== 'EFFACER') {
         flash('Remise à zéro annulée : écris EFFACER pour confirmer.');
-        redirect('/admin#g-donnees');
+        retour_admin('g-donnees');
     }
     // Un export est produit juste avant, dans storage (lisible par l'appli seulement)
     $dir = STORAGE . '/exports';
@@ -295,7 +313,8 @@ if ($chemin === '/admin') {
             default => champ($k, $lib, $v, 'text', ['maxlength' => (string)$max]),
         };
     }
-    $ancre = fn(string $g) => 'g-' . strtolower(strtr($g, ['é' => 'e', 'è' => 'e', ' ' => '-']));
+    $ancre = 'ancre_groupe';
+    $avance = '';
     $h = '<section class="bloc"><h1>Administration</h1><p class="petit">Tous les chiffres de l\'appli se changent ici. Un changement de méthode, de fuseau ou d\'heure de coupure commence au prochain jour logique.</p></section>';
     foreach ($groupes as $g => $champs) {
         $extra = '';
@@ -314,25 +333,30 @@ if ($chemin === '/admin') {
         }
         if ($g === 'Plan') {
             $per = periode_pour(aujourdhui());
-            $extra = '<p><a href="/admin/liste/moments">Moments de la méthode F</a></p>';
+            $extra = '<p><a href="/admin/liste/moments">Moments de la méthode F</a> <a href="/admin/liste/fiches_info">Fiches « Les aides pour arrêter »</a> <a href="/admin/liste/ressources">Ressources d\'aide</a> <a href="/admin/liste/preparation_arret">Préparation à l\'arrêt</a> <a href="/admin/liste/etapes_sante">Étapes santé</a></p>';
             if ($per) {
                 $reste = (int)$per['budget'] - fumees_entre((string)$per['jour1'], aujourdhui());
                 $extra .= '<h3>Cartouche en cours</h3>' . form('/admin/periode', champ('jour1', 'Date d\'achat', (string)$per['jour1'], 'date', ['max' => aujourdhui()]) . champ('reste', 'Cigarettes qui restent', (string)max(0, $reste), 'number', ['min' => '0']) . bouton('Corriger la période', 'btn secondaire'), 'form');
             }
         }
         if ($g === 'Saisie') $extra = '<p><a href="/admin/liste/declencheurs">Déclencheurs</a> <a href="/admin/liste/phrases">Phrases d\'encouragement</a> <a href="/admin/liste/trucs">Trucs du minuteur</a></p>';
-        if ($g === 'Statistiques') $extra = '<p><a href="/admin/liste/badges">Étapes et badges</a> <a href="/admin/liste/etapes_sante">Étapes santé</a> <a href="/admin/liste/ressources">Ressources d\'aide</a> <a href="/admin/liste/fiches_info">Fiches « Les aides pour arrêter »</a> <a href="/admin/liste/preparation_arret">Préparation à l\'arrêt</a></p>';
-        $h .= '<section class="bloc" id="' . e($ancre($g)) . '"><h2>' . e($g) . '</h2>'
+        if ($g === 'Statistiques') $extra = '<p><a href="/admin/liste/badges">Étapes et badges</a></p>';
+        $bloc = '<section class="bloc" id="' . e($ancre($g)) . '"><h2>' . e($g) . '</h2>'
             . form('/admin/reglages', '<input type="hidden" name="groupe" value="' . e($g) . '">' . implode('', $champs) . bouton('Enregistrer', 'btn'))
             . $extra . '</section>';
+        if (in_array($ancre($g), GROUPES_AVANCES, true)) $avance .= $bloc; else $h .= $bloc;
     }
     $obj = q('SELECT nom, montant_cents, actif FROM objectif_epargne WHERE id = 1')->fetch() ?: ['nom' => '', 'montant_cents' => 0, 'actif' => 1];
     $h .= '<section class="bloc" id="g-epargne"><h2>Objectif d\'épargne</h2>'
         . form('/admin/epargne', champ('nom', 'Pour quoi?', (string)$obj['nom'], 'text', ['maxlength' => '100', 'placeholder' => 'ex. Un voyage']) . champ('montant', 'Montant ($)', $obj['montant_cents'] ? number_format((int)$obj['montant_cents'] / 100, 2, ',', '') : '', 'text', ['inputmode' => 'decimal']) . case_a_cocher('actif', 'Afficher dans Argent', (bool)$obj['actif']) . bouton('Enregistrer', 'btn')) . '</section>';
-    $h .= '<section class="bloc" id="g-logo"><h2>Logo et icônes</h2><p>' . logo(96) . '</p><p class="petit">PNG, JPEG ou WebP, carré de préférence, 512 pixels ou plus, 4 Mo au plus. Les icônes de l\'appli sont refaites à partir de ce fichier.</p>'
+    $avance .= '<section class="bloc" id="g-logo"><h2>Logo et icônes</h2><p>' . logo(96) . '</p><p class="petit">PNG, JPEG ou WebP, carré de préférence, 512 pixels ou plus, 4 Mo au plus. Les icônes de l\'appli sont refaites à partir de ce fichier.</p>'
         . '<form method="post" action="/admin/logo" enctype="multipart/form-data" class="form"><label class="champ" for="f-logo"><span>Nouveau logo</span><input id="f-logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" required></label>' . bouton('Remplacer', 'btn secondaire') . '</form></section>';
-    $h .= '<section class="bloc" id="g-donnees"><h2>Données</h2><p><a class="btn secondaire" href="/admin/export">Exporter (un CSV par table, sans les secrets)</a></p>'
+    $avance .= '<section class="bloc" id="g-donnees"><h2>Données</h2><p><a class="btn secondaire" href="/admin/export">Exporter (un CSV par table, sans les secrets)</a></p>'
         . '<h3>Remise à zéro</h3><p class="petit">Efface les cigarettes, les envies, les achats, les cartouches, le plan des jours, les étapes obtenues et les envois. Garde les réglages, les phrases et le compte. Un export est fait juste avant.</p>'
         . form('/admin/remise-a-zero', champ('confirmation', 'Écris EFFACER pour confirmer', '', 'text', ['autocomplete' => 'off', 'required' => true]) . bouton('Tout remettre à zéro', 'btn danger'), 'form') . '</section>';
+    // R50 : ouvert si on revient d'un enregistrement dans un groupe avancé
+    $ouvert = !empty($_SESSION['admin_ouvert']);
+    unset($_SESSION['admin_ouvert']);
+    $h .= '<details class="avances"' . ($ouvert ? ' open' : '') . '><summary>Réglages avancés (journée, statistiques, sécurité, logo, données)</summary>' . $avance . '</details>';
     page('Administration', $h, '/plus');
 }
