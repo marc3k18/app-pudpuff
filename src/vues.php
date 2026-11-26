@@ -13,6 +13,9 @@ function entetes_securite(): void
 {
     header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'");
     header('Cache-Control: no-store');
+    // R47 : isole la fenêtre et interdit l'usage des réponses par un autre site
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Cross-Origin-Resource-Policy: same-origin');
 }
 
 /** Icônes au trait faites maison (24 × 24). */

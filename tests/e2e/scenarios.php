@@ -495,3 +495,9 @@ $r = req('POST', '/cle/connexion/options', '{}', ['Content-Type: application/jso
 egal('la connexion par clé d\'accès n\'est pas freinée', 200, $r[0]);
 sql('DELETE FROM tentatives');
 connexion();
+
+/* ---------- R47 : en-têtes COOP et CORP ---------- */
+section('R47');
+$r = get('/');
+egal('Cross-Origin-Opener-Policy', 'same-origin', $r[1]['cross-origin-opener-policy'][0] ?? null);
+egal('Cross-Origin-Resource-Policy', 'same-origin', $r[1]['cross-origin-resource-policy'][0] ?? null);
