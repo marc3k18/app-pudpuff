@@ -455,3 +455,17 @@ $noms = array_column(json_decode($j, true)['declencheurs'] ?? [], 'nom');
 verifie('désactivé, il sort des puces', !in_array('Essai R39 utilisé', $noms, true) && count($noms) > 0, $noms);
 sql('UPDATE cigarettes SET declencheur_id = ? WHERE id = ?', [$ancien, $cig]);
 sql('DELETE FROM declencheurs WHERE id = ?', [$du]);
+
+/* ---------- R42 : clés étrangères ---------- */
+section('R42');
+egal('7 clés étrangères dans la base d\'essai', 7, (int)val("SELECT COUNT(*) FROM information_schema.REFERENTIAL_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE()"));
+sql("INSERT INTO declencheurs (nom, ordre, actif) VALUES ('Essai R42', 92, 1)");
+$d42 = (int)val("SELECT id FROM declencheurs WHERE nom = 'Essai R42'");
+$c42 = (int)val('SELECT id FROM cigarettes ORDER BY id DESC LIMIT 1');
+$anc42 = val('SELECT declencheur_id FROM cigarettes WHERE id = ?', [$c42]);
+sql('UPDATE cigarettes SET declencheur_id = ? WHERE id = ?', [$d42, $c42]);
+$refus = false;
+try { sql('DELETE FROM declencheurs WHERE id = ?', [$d42]); } catch (PDOException $ex) { $refus = str_contains($ex->getMessage(), 'fk_cigarettes_declencheur'); }
+verifie('une suppression interdite est refusée par la base', $refus);
+sql('UPDATE cigarettes SET declencheur_id = ? WHERE id = ?', [$anc42, $c42]);
+sql('DELETE FROM declencheurs WHERE id = ?', [$d42]);
