@@ -432,3 +432,26 @@ post('/admin/liste/badges', ['id' => (string)$idb, 'type' => 'serie', 'nom' => '
 egal('un badge de série garde son seuil en jours', 7, (int)val('SELECT seuil FROM badges WHERE id = ?', [$idb]));
 
 sql('DELETE FROM badges WHERE id = ?', [$idb]);
+
+/* ---------- R39 : ne pas supprimer un élément déjà utilisé ---------- */
+section('R39');
+sql("INSERT INTO declencheurs (nom, ordre, actif) VALUES ('Essai R39 utilisé', 90, 1), ('Essai R39 libre', 91, 1)");
+$du = (int)val("SELECT id FROM declencheurs WHERE nom = 'Essai R39 utilisé'");
+$dl = (int)val("SELECT id FROM declencheurs WHERE nom = 'Essai R39 libre'");
+$cig = (int)val('SELECT id FROM cigarettes ORDER BY id DESC LIMIT 1');
+$ancien = val('SELECT declencheur_id FROM cigarettes WHERE id = ?', [$cig]);
+sql('UPDATE cigarettes SET declencheur_id = ? WHERE id = ?', [$du, $cig]);
+post('/admin/liste/declencheurs', ['id' => (string)$du, 'action' => 'supprimer']);
+egal('un déclencheur utilisé n\'est pas supprimé', 1, (int)val('SELECT COUNT(*) FROM declencheurs WHERE id = ?', [$du]));
+[, , $h] = get('/admin/liste/declencheurs');
+contient('message : désactive-le plutôt', 'Déjà utilisé : désactive-le plutôt.', $h);
+contient('supprimer demande un deuxième geste', '<details class="supprimer"><summary>Supprimer…</summary>', $h);
+post('/admin/liste/declencheurs', ['id' => (string)$dl, 'action' => 'supprimer']);
+egal('un déclencheur jamais utilisé est supprimé', 0, (int)val('SELECT COUNT(*) FROM declencheurs WHERE id = ?', [$dl]));
+post('/admin/liste/declencheurs', ['id' => (string)$du, 'nom' => 'Essai R39 utilisé', 'ordre' => '90', 'plan' => '']);
+egal('désactivé (case décochée), il reste en base', '0', (string)val('SELECT actif FROM declencheurs WHERE id = ?', [$du]));
+[, , $j] = get('/api/etat');
+$noms = array_column(json_decode($j, true)['declencheurs'] ?? [], 'nom');
+verifie('désactivé, il sort des puces', !in_array('Essai R39 utilisé', $noms, true) && count($noms) > 0, $noms);
+sql('UPDATE cigarettes SET declencheur_id = ? WHERE id = ?', [$ancien, $cig]);
+sql('DELETE FROM declencheurs WHERE id = ?', [$du]);

@@ -98,6 +98,22 @@ function champ_liste(string $nom, string $type, mixed $val, string $libelle, ?in
     };
 }
 
+/* ---------- R39 : un élément déjà utilisé ne se supprime pas ---------- */
+
+/** Endroits où un élément de liste est référencé : table => [[table, colonne], ...]. */
+const REFERENCES_LISTES = [
+    'declencheurs' => [['cigarettes', 'declencheur_id'], ['moments', 'declencheur_id'], ['ecarts', 'declencheur_id']],
+    'moments' => [['cigarettes', 'moment_id']],
+];
+
+function element_utilise(string $table, int $id): bool
+{
+    foreach (REFERENCES_LISTES[$table] ?? [] as [$t, $c]) {
+        if (q('SELECT EXISTS (SELECT 1 FROM ' . $t . ' WHERE ' . $c . ' = ?)', [$id])->fetchColumn()) return true;
+    }
+    return false;
+}
+
 /* ---------- R50 : réglages avancés repliés ---------- */
 
 /** Ancre d'un groupe de réglages (« Sécurité » donne « g-securite »). */
@@ -208,9 +224,15 @@ if ($post && preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LIS
     [, $cols] = LISTES[$table];
     $id = (int)($_POST['id'] ?? 0);
     if (($_POST['action'] ?? '') === 'supprimer' && $id > 0) {
-        if ($table === 'badges') q('DELETE FROM badges_obtenus WHERE badge_id = ?', [$id]);
-        q('DELETE FROM ' . $table . ' WHERE id = ?', [$id]);
-        flash('Supprimé.');
+        if (element_utilise($table, $id)) {
+            flash('Déjà utilisé : désactive-le plutôt. Il sortira des choix et restera dans tes statistiques.');
+        } else {
+            transaction(function () use ($table, $id) {
+                if ($table === 'badges') q('DELETE FROM badges_obtenus WHERE badge_id = ?', [$id]);
+                q('DELETE FROM ' . $table . ' WHERE id = ?', [$id]);
+            });
+            flash('Supprimé.');
+        }
     } else {
         // R40 : bornes vérifiées d'abord (fonction pure de calc.php), message clair et rien d'enregistré si une valeur dépasse
         $typebadge = $table === 'badges' ? (string)valeur_liste('typebadge', $_POST['type'] ?? '') : '';
@@ -249,7 +271,9 @@ if (preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LISTES[$mm[1
         $f = '<input type="hidden" name="id" value="' . (int)$r['id'] . '">';
         foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $r[$c], $def[0], $def[2] ?? null, (string)($r['type'] ?? ''));
         $h .= '<details class="element"><summary>' . e(mb_strimwidth((string)($r[array_key_first($cols)] ?? ''), 0, 70, '...')) . '</summary>'
-            . form('/admin/liste/' . $table, $f . '<div class="rangee">' . bouton('Enregistrer', 'btn') . bouton('Supprimer', 'btn secondaire danger', 'action', 'supprimer') . '</div>') . '</details>';
+            . form('/admin/liste/' . $table, $f . bouton('Enregistrer', 'btn'))
+            // R39 : supprimer demande un deuxième geste
+            . form('/admin/liste/' . $table, '<input type="hidden" name="id" value="' . (int)$r['id'] . '"><details class="supprimer"><summary>Supprimer…</summary><p class="petit">' . (isset(REFERENCES_LISTES[$table]) ? 'Un élément déjà utilisé ne peut pas être supprimé : désactive-le plutôt.' : 'C\'est définitif.') . '</p>' . bouton('Oui, supprimer', 'btn secondaire danger', 'action', 'supprimer') . '</details>') . '</details>';
     }
     $f = '';
     foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $def[1] === 'bool' && $table !== 'fiches_info' ? '1' : '', $def[0], $def[2] ?? null);
