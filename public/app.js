@@ -164,6 +164,9 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
       } else if (ev.type === 'annuler') {
         const i = ev.cible ? e.cigs.findIndex((c) => c.uuid === ev.cible) : e.cigs.length - 1;
         if (i >= 0) { e.cigs.splice(i, 1); delta--; }
+      } else if (ev.type === 'retablir' && ev.cible && !e.cigs.some((c) => c.uuid === ev.cible)) {
+        // Rétablir (R03) : la cigarette revient avec son heure d'origine, gardée dans l'événement
+        if (ev.cts >= e.debut_ts && ev.cts < e.fin_ts) { e.cigs.push({ uuid: ev.cible, ts: ev.cts }); delta++; }
       }
     }
     e.cigs.sort((a, b) => a.ts - b.ts);
@@ -252,6 +255,36 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     $('#j-argent').innerHTML = '<div><span>Dépensé aujourd\'hui</span><strong>' + argent(dep) + '</strong></div><div><span>Économie possible aujourd\'hui</span><strong>' + argent(sauve) + '</strong></div>';
   };
 
+  /* Bandeau d'état (role="status") : annulation à rétablir, événement refusé. Disparaît seul. */
+  let bandeauMin = null;
+  const bandeau = (texte, action = null, fn = null, ms = 8000) => {
+    const b = $('#j-bandeau'), btn = $('#j-bandeau-action');
+    clearTimeout(bandeauMin);
+    $('#j-bandeau-txt').textContent = texte;
+    btn.hidden = !action;
+    btn.textContent = action || '';
+    btn.onclick = fn ? () => { btn.hidden = true; fn(); } : null;
+    b.classList.add('visible');
+    bandeauMin = setTimeout(() => { b.classList.remove('visible'); $('#j-bandeau-txt').textContent = ''; btn.hidden = true; }, ms);
+  };
+
+  /** Retire une cigarette (erreur de tap) et offre de la rétablir pendant 8 secondes (R03). */
+  const retirer = async (cig) => {
+    if (!cig) return;
+    await fileAjout({ type: 'annuler', uuid: uuid(), ts: Date.now(), cible: cig.uuid });
+    etat = appliquer(etat, [{ type: 'annuler', cible: cig.uuid }]);
+    rendre();
+    envoyer();
+    bandeau('Cigarette de ' + hm(cig.ts) + ' retirée.', 'Rétablir', async () => {
+      const ev = { type: 'retablir', uuid: uuid(), ts: Date.now(), cible: cig.uuid, cts: cig.ts };
+      await fileAjout(ev);
+      etat = appliquer(etat, [ev]);
+      rendre();
+      envoyer();
+      bandeau('Cigarette de ' + hm(cig.ts) + ' rétablie.', null, null, 4000);
+    });
+  };
+
   const majHorsLigne = (horsLigne) => { const b = $('#hors-ligne'); if (b) b.hidden = !horsLigne; };
 
   let envoiEnCours = false;
@@ -331,15 +364,7 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
   });
   $('#d-double-oui').addEventListener('click', () => { $('#d-double').close(); noter(); });
 
-  $('#b-annuler').addEventListener('click', async () => {
-    const der = etat.cigs[etat.cigs.length - 1];
-    if (!der) return;
-    const ev = { type: 'annuler', uuid: uuid(), ts: Date.now(), cible: der.uuid };
-    await fileAjout(ev);
-    etat = appliquer(etat, [ev]);
-    rendre();
-    envoyer();
-  });
+  $('#b-annuler').addEventListener('click', () => retirer(etat.cigs[etat.cigs.length - 1]));
 
   $('#b-resiste').addEventListener('click', async () => {
     await fileAjout({ type: 'envie', uuid: uuid(), ts: Date.now(), origine: 'bouton', resultat: 'resistee' });

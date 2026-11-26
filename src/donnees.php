@@ -479,6 +479,16 @@ function annuler_cigarette(?string $uuid): bool
     return $r > 0;
 }
 
+/** Rétablit une cigarette annulée (R03). Sans effet si elle n'est pas annulée : un deuxième envoi ne change rien. */
+function retablir_cigarette(string $uuid): bool
+{
+    $c = q('SELECT id, jour FROM cigarettes WHERE uuid = ? AND supprimee = 1', [$uuid])->fetch();
+    if (!$c) return false;
+    $r = q('UPDATE cigarettes SET supprimee = 0 WHERE id = ? AND supprimee = 1', [$c['id']])->rowCount();
+    if ($r) apres_jour_touche((string)$c['jour']);
+    return $r > 0;
+}
+
 /** Après un ajout, un retrait ou un rétablissement : une journée passée est revue comme une correction (R08), sinon H recalcule aujourd'hui. */
 function apres_jour_touche(string $jour): void
 {

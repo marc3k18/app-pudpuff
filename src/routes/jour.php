@@ -78,6 +78,11 @@ function traiter_evenement(array $ev): string
             $cible = strtolower((string)($ev['cible'] ?? ''));
             annuler_cigarette(uuid_valide($cible) ? $cible : null);
             return 'ok';
+        case 'retablir':
+            $cible = strtolower((string)($ev['cible'] ?? ''));
+            if (!uuid_valide($cible)) return 'identifiant invalide';
+            retablir_cigarette($cible);
+            return 'ok';
         case 'envie':
             noter_envie($uuid, $ts, (string)($ev['origine'] ?? ''), (string)($ev['resultat'] ?? ''));
             return 'ok';
@@ -199,6 +204,7 @@ if ($chemin === '/') {
         . '<section class="cartouche" id="j-cartouche"></section>'
         . '<section class="argent" id="j-argent"></section>'
         . '<div class="actions">'
+        . '<div class="bandeau" id="j-bandeau" role="status"><span id="j-bandeau-txt"></span><button type="button" class="lien" id="j-bandeau-action" hidden></button></div>'
         . '<button type="button" class="btn-fume" id="b-fume"><svg class="ic-fume" viewBox="0 0 16 64" aria-hidden="true"><use href="#cig-blanche"/></svg><span>J\'en ai fumé une</span></button>'
         . '<div class="actions-2">'
         . '<button type="button" class="btn secondaire" id="b-envie">' . icone('envie') . ' J\'ai une envie</button>'

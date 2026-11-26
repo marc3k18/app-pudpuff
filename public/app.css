@@ -297,3 +297,8 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 @media (min-width: 40rem) {
   .rangee-cigs svg { width: 15px; height: 60px; }
 }
+
+/* ---------- Bandeau d'état (R03, R11) : au-dessus des actions, à portée de pouce ---------- */
+.bandeau { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 0; max-height: 0; overflow: hidden; margin-bottom: 0; border-radius: var(--rayon); background: var(--fond-3); padding: 0 1rem; transition: max-height .2s ease-out; }
+.bandeau.visible { max-height: 6rem; padding: .35rem .5rem .35rem 1rem; margin-bottom: .5rem; }
+.bandeau .lien { color: var(--texte); font-weight: 700; }

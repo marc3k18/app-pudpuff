@@ -418,6 +418,32 @@ if (!$racine) {
         egal('nouvelle cartouche le même jour que la plus récente : ferme celle du 20', '2026-11-25', (string)q("SELECT ferme_le FROM periodes_cartouche WHERE jour1 = '2026-11-20'")->fetchColumn());
         egal('aucune durée négative', 0, (int)q('SELECT COUNT(*) FROM periodes_cartouche WHERE ferme_le < jour1')->fetchColumn());
 
+        section('R03 rétablir');
+        $refaire();
+        $a('2026-12-01 09:00');
+        demarrer_suivi('2026-12-01');
+        activer_methode('H', [], false, '2026-12-01');
+        noter_achat(3, 1, 12000, '2026-12-01');
+        $fumer('2026-12-01 10:00', 3);
+        $a('2026-12-02 09:00'); assurer_plan();
+        $u = uuid_v4();
+        noter_cigarette($u, t('2026-12-02 09:30'));
+        $avant = [fumees_jour('2026-12-02'), decompte_courant()['reste'], $perm('2026-12-02')];
+        annuler_cigarette($u);
+        egal('annuler : une de moins', $avant[0] - 1, fumees_jour('2026-12-02'));
+        egal('rétablir : retourne vrai', true, retablir_cigarette($u));
+        egal('rétablir : compteur, reste de la cartouche et permis H reviennent au départ', $avant, [fumees_jour('2026-12-02'), decompte_courant()['reste'], $perm('2026-12-02')]);
+        egal('rétablir deux fois : la deuxième ne change rien', [false, $avant[0]], [retablir_cigarette($u), fumees_jour('2026-12-02')]);
+        egal('rétablir une cigarette inconnue : rien', false, retablir_cigarette(uuid_v4()));
+        // Journée passée : annuler puis rétablir revoit l'écart
+        $fumer('2026-12-02 11:00', 20);
+        $a('2026-12-03 09:00'); assurer_plan();
+        $der = (string)q("SELECT uuid FROM cigarettes WHERE jour = '2026-12-02' AND supprimee = 0 ORDER BY ts DESC LIMIT 1")->fetchColumn();
+        $nb = fumees_jour('2026-12-02');
+        annuler_cigarette($der);
+        retablir_cigarette($der);
+        egal('journée passée : annuler puis rétablir redonne le même total', $nb, fumees_jour('2026-12-02'));
+
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;
         unset($GLOBALS['PUDPUFF_NOW']);
