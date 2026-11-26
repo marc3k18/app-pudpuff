@@ -74,11 +74,23 @@ if ($chemin === '/progres') {
             . '<p>Économie accumulée : ' . e(argent(max(0, $totSauve))) . ' sur ' . e(argent($m)) . '</p><p class="petit">Estimation : l\'argent ne se met pas de côté tout seul.</p></section>';
     }
 
-    $g = max(7, reglage_int('fenetre_graphique'));
+    // R06 : tendances sur 30, 90 ou 365 jours. 30 jours : par jour, avec la moyenne mobile sur 7 jours. 90 et 365 : par semaine.
+    $fenetres = [30, 90, 365];
+    $g = (int)($_GET['fenetre'] ?? 0);
+    if (!in_array($g, $fenetres, true)) $g = in_array(reglage_int('fenetre_graphique'), $fenetres, true) ? reglage_int('fenetre_graphique') : 30;
     $derniers = array_slice($jours, -$g);
-    $h .= '<section class="bloc"><h2>Les ' . count($derniers) . ' derniers jours</h2>'
-        . barres(array_column($derniers, 'fumees'), array_column($derniers, 'permises'), 'Fumées et objectif par jour', array_map(fn($j) => date_fr($j['jour']), $derniers))
-        . '<p class="legende"><span class="l-b">fumées</span><span class="l-lim">objectif</span><span class="l-trop">au-dessus</span></p></section>';
+    $choix = implode('', array_map(fn($f) => '<a href="/progres?fenetre=' . $f . '#tendances"' . ($f === $g ? ' aria-current="true"' : '') . '>' . $f . ' jours</a>', $fenetres));
+    $h .= '<section class="bloc" id="tendances"><h2>Tendance</h2><nav class="onglets" aria-label="Période du graphique">' . $choix . '</nav>';
+    if ($g === 30) {
+        $h .= barres(array_column($derniers, 'fumees'), array_column($derniers, 'permises'), 'Fumées et objectif par jour, ' . count($derniers) . ' derniers jours', array_map(fn($j) => date_fr($j['jour']), $derniers), moyenne_mobile(array_column($derniers, 'fumees'), 7))
+            . '<p class="legende"><span class="l-b">fumées</span><span class="l-lim">objectif</span><span class="l-moy">moyenne sur 7 jours</span><span class="l-trop">au-dessus</span></p>';
+    } else {
+        $sem = agreger_par_semaine($derniers, semaine_debut());
+        $h .= barres(array_column($sem, 'fumees'), array_column($sem, 'permises'), 'Fumées et limite par semaine', array_map(fn($s) => 'sem. du ' . date_fr($s['debut']) . ($s['partielle'] ? ' (partielle)' : ''), $sem))
+            . '<p class="legende"><span class="l-b">fumées de la semaine</span><span class="l-lim">limite de la semaine</span><span class="l-trop">au-dessus</span></p>'
+            . '<p class="petit">' . e(pluriel(count($sem), 'semaine', 'semaines')) . '. Une semaine partielle (début ou fin de la période) a moins de 7 jours.</p>';
+    }
+    $h .= '</section>';
 
     $depuis = $derniers ? $derniers[0]['jour'] : aujourdhui();
     $heures = array_fill(0, 24, 0);

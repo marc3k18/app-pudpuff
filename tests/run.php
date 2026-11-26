@@ -246,6 +246,16 @@ egal('et la série en cours vaut 0 (elle n\'est donc pas affichée)', 0, serie($
 egal('moins de 7 jours terminés : sur ce qui existe', [2, 2], regularite([['fumees' => 1, 'permises' => 14], ['fumees' => 14, 'permises' => 14]]));
 egal('aucun jour : 0 sur 0', [0, 0], regularite([]));
 
+section('R06 tendances');
+$an = [];
+for ($i = 0; $i < 365; $i++) $an[] = ['jour' => jour_ajoute('2026-01-01', $i), 'fumees' => $i % 17, 'permises' => 14];
+$s365 = agreger_par_semaine($an, 1);
+egal('365 jours : au plus 53 barres', true, count($s365) <= 53);
+egal('somme des barres par semaine = somme des jours', array_sum(array_column($an, 'fumees')), array_sum(array_column($s365, 'fumees')));
+egal('première et dernière semaines partielles', [true, true], [$s365[0]['partielle'], end($s365)['partielle']]);
+egal('90 jours : 13 ou 14 barres', true, in_array(count(agreger_par_semaine(array_slice($an, 0, 90), 1)), [13, 14], true));
+egal('moyenne mobile sur 7 : même longueur que la série', 30, count(moyenne_mobile(range(1, 30), 7)));
+
 /* ======================= Partie 2 : scénarios sur base d'essai ======================= */
 $racine = function_exists('posix_geteuid') && posix_geteuid() === 0;
 if (!$racine) {

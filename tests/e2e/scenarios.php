@@ -132,3 +132,12 @@ egal('remonter : demain à 15', 15, etat_page($h)['permises'] ?? null);
 contient('les boutons reviennent le lendemain', 'Je suis prêt à baisser', get('/plan')[2]);
 post('/plan/ajuster', ['delta' => '7']);
 egal('delta invalide refusé', 0, (int)val("SELECT COUNT(*) FROM methodes_historique WHERE effet > '2026-12-09'"));
+
+/* ---------- R06 : tendances ---------- */
+section('R06');
+foreach ([30, 90, 365] as $f) { [$c, , $h] = get('/progres?fenetre=' . $f); egal("Progrès, fenêtre $f : 200", 200, $c); }
+contient('fenêtre 365 : par semaine', 'Fumées et limite par semaine', $h);
+[, , $h] = get('/progres?fenetre=30');
+contient('fenêtre 30 : courbe de la moyenne mobile', 'class="moy"', $h);
+[, , $h] = get('/progres?fenetre=12345');
+contient('fenêtre invalide : 30 jours', 'Fumées et objectif par jour', $h);

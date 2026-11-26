@@ -318,3 +318,10 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .ajuster summary { list-style: none; cursor: pointer; }
 .ajuster summary::-webkit-details-marker { display: none; }
 .ajuster details[open] summary { opacity: .7; }
+
+/* ---------- Tendances (R06) ---------- */
+.onglets { display: flex; gap: .4rem; margin: 0 0 .8rem; }
+.onglets a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--trait); color: var(--texte); text-decoration: none; }
+.onglets a[aria-current="true"] { border-color: var(--filtre); background: var(--fond-2); font-weight: 700; }
+.graph .moy { fill: none; stroke: var(--texte); stroke-width: 2; }
+.l-moy::before { background: var(--texte); height: 2px !important; vertical-align: 3px !important; }

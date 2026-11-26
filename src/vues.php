@@ -6,7 +6,7 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 6;
+const VERSION_CSS = 7;
 const VERSION_JS = 3;
 
 function entetes_securite(): void
@@ -139,11 +139,11 @@ function pluriel(int $n, string $un, string $plusieurs): string
 }
 
 /** Petit graphique à barres SVG (sans style en ligne). $series : [['valeur' => int, 'libelle' => string, 'classe' => string]]. */
-function barres(array $vals, ?array $limites = null, string $titre = '', array $etiquettes = []): string
+function barres(array $vals, ?array $limites = null, string $titre = '', array $etiquettes = [], ?array $courbe = null): string
 {
     $n = count($vals);
     if ($n === 0) return '<p class="vide">Pas encore de données.</p>';
-    $max = max(1, max($vals), $limites ? max($limites) : 0);
+    $max = max(1, max($vals), $limites ? max($limites) : 0, $courbe ? (int)ceil(max($courbe)) : 0);
     $w = 320; $h = 120; $bw = $w / $n;
     $s = '<svg class="graph" viewBox="0 0 ' . $w . ' ' . ($h + 16) . '" role="img" aria-label="' . e($titre) . '">';
     foreach ($vals as $i => $v) {
@@ -159,6 +159,12 @@ function barres(array $vals, ?array $limites = null, string $titre = '', array $
             $pts[] = round(($i + 1) * $bw, 1) . ',' . $y;
         }
         $s .= '<polyline class="lim" points="' . implode(' ', $pts) . '"/>';
+    }
+    // R06 : courbe facultative (moyenne mobile), un point au milieu de chaque barre
+    if ($courbe !== null && count($courbe) === $n) {
+        $pts = [];
+        foreach (array_values($courbe) as $i => $v) $pts[] = round(($i + .5) * $bw, 1) . ',' . round($h - $h * $v / $max, 1);
+        $s .= '<polyline class="moy" points="' . implode(' ', $pts) . '"/>';
     }
     if ($etiquettes) {
         $s .= '<text class="t" x="0" y="' . ($h + 13) . '">' . e($etiquettes[0]) . '</text><text class="t" x="' . $w . '" y="' . ($h + 13) . '" text-anchor="end">' . e($etiquettes[$n - 1]) . '</text>';
