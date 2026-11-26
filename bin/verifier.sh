@@ -108,7 +108,7 @@ attend /sante 200
 [ "$(cat "$TMP/b")" = ok ] || ko "/sante ne répond pas ok"
 ! grep -qi '^set-cookie' "$TMP/h" || ko "/sante envoie un cookie"
 ok "/sante répond ok, sans cookie"
-for f in /app.css /app.js /sw.js /bricolage.ttf /logo.webp /icon-192.png /icon-512.png /maskable-512.png /favicon-48.png /badge-96.png; do attend "$f" 200; done
+for f in /app.css /app.js /sw.js /bricolage.woff2 /logo.webp /icon-192.png /icon-512.png /maskable-512.png /favicon-48.png /badge-96.png; do attend "$f" 200; done
 c=$(req /connexion)
 grep -qi "^content-security-policy: default-src 'self'" "$TMP/h" || ko "CSP absente"
 grep -qi "script-src 'self';" "$TMP/h" || ko "CSP : script-src n'est pas 'self' seulement"

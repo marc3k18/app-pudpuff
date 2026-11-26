@@ -6,7 +6,7 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 19;
+const VERSION_CSS = 20;
 const VERSION_JS = 10;
 
 function entetes_securite(): void
@@ -86,7 +86,7 @@ function page(string $titre, string $corps, string $actif = '', array $opts = []
         . '<link rel="manifest" href="/manifest.webmanifest?v=' . $v . '">'
         . ($theme !== '' ? '<meta name="theme-color" content="' . $couleurs[$theme] . '">' : '<meta name="theme-color" content="#0d0c10" media="(prefers-color-scheme: dark)"><meta name="theme-color" content="#f4f0e2" media="(prefers-color-scheme: light)">')
         . '<link rel="icon" href="/favicon-48.png?v=' . $v . '" type="image/png"><link rel="apple-touch-icon" href="/apple-180.png?v=' . $v . '">'
-        . '<link rel="preload" href="/bricolage.ttf" as="font" type="font/ttf" crossorigin>'
+        . '<link rel="preload" href="/bricolage.woff2" as="font" type="font/woff2" crossorigin>'
         . '<link rel="stylesheet" href="/app.css?v=' . VERSION_CSS . '"><script src="/app.js?v=' . VERSION_JS . '" defer></script></head>'
         . '<body class="' . e($opts['classe'] ?? '') . '">' . sprite()
         . ($c && empty($opts['sans_nav']) ? '<header class="haut"><a class="marque" href="/">' . logo(36) . '<span>' . e(APP_NOM) . '</span></a><span class="hors-ligne" id="hors-ligne" hidden>' . icone('hors', 18) . 'Hors ligne</span></header>' : '')

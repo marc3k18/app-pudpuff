@@ -392,3 +392,10 @@ egal('le raccourci ouvre l\'accueil', 200, $code);
 egal('ouvrir le raccourci ne note rien', $avant, (int)val('SELECT COUNT(*) FROM cigarettes'));
 $sw = (string)file_get_contents(__DIR__ . '/../../public/sw.js');
 contient('le service worker retombe sur la coquille pour toute navigation', "if (r.mode === 'navigate') {", $sw);
+
+/* ---------- R36 : police allégée ---------- */
+section('R36');
+[, , $h] = get('/');
+contient('la page précharge la police WOFF2', 'href="/bricolage.woff2" as="font" type="font/woff2"', $h);
+$taille = filesize(__DIR__ . '/../../public/bricolage.woff2');
+verifie('police de moins de 150 Ko', $taille !== false && $taille < 150 * 1024, $taille);
