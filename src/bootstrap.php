@@ -249,8 +249,18 @@ function bump_sessions(int $uid): void
 /* ---------- Tentatives de connexion : délai croissant (plan 11.3) ---------- */
 
 /** Secondes à attendre avant la prochaine tentative pour cette adresse IP (0 si permis). */
-function attente_connexion(): int
+/**
+ * Attente avant un essai de connexion. Par adresse toujours; $global (R45) ajoute le frein toutes adresses confondues,
+ * appelé seulement par le formulaire nom et mot de passe : la clé d'accès n'est jamais bloquée par quelqu'un d'autre.
+ */
+function attente_connexion(bool $global = false): int
 {
+    if ($global) {
+        $g = q('SELECT COUNT(*) AS n, MAX(ts) AS d FROM tentatives WHERE ok = 0 AND ts > UTC_TIMESTAMP() - INTERVAL 15 MINUTE')->fetch();
+        $seuil = max(5, reglage_int('max_tentatives_global') ?: 20);
+        $a = attente_globale((int)$g['n'], $g['d'] ? ts_utc((string)$g['d']) : null, $seuil, time());
+        if ($a > 0) return max($a, attente_connexion());
+    }
     $max = max(3, reglage_int('max_tentatives') ?: 8);
     $r = q('SELECT COUNT(*) AS n, MAX(ts) AS d FROM tentatives WHERE ip = ? AND ok = 0 AND ts > UTC_TIMESTAMP() - INTERVAL 1 DAY', [client_ip()])->fetch();
     $n = (int)$r['n'];

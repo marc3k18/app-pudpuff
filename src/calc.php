@@ -800,6 +800,17 @@ function prix_en_cents(mixed $s): int|false|null
 }
 
 /**
+ * R45 : frein global de la connexion par mot de passe. $echecs : échecs des 15 dernières minutes, toutes adresses;
+ * $dernier : horodatage du dernier échec. Au-delà du seuil, 60 secondes d'attente après le dernier échec.
+ * Retourne les secondes à attendre (0 : on peut essayer).
+ */
+function attente_globale(int $echecs, ?int $dernier, int $seuil, int $maintenant): int
+{
+    if ($echecs <= $seuil || $dernier === null) return 0;
+    return max(0, $dernier + 60 - $maintenant);
+}
+
+/**
  * R40 : problème de borne d'une valeur saisie dans une liste de l'Administration, null si la valeur est acceptable.
  * $type : int, prix, texte (les autres types sont bornés par leur liste de choix). Une valeur vide est acceptée
  * (le premier champ requis est vérifié à part).

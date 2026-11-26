@@ -483,3 +483,15 @@ contient('message de confirmation avec les notifications', 'Les notifications de
 [$code] = get('/');
 egal('déconnecté : l\'accueil redirige', 302, $code);
 connexion();
+
+/* ---------- R45 : frein global de la connexion par mot de passe ---------- */
+section('R45');
+post('/deconnexion');
+for ($i = 1; $i <= 21; $i++) sql('INSERT INTO tentatives (ip, ok, ts) VALUES (?, 0, UTC_TIMESTAMP())', ['203.0.113.' . $i]);
+$r = post('/connexion', ['nom' => 'essai', 'mdp' => 'mot-de-passe-essai']);
+contient('21 échecs d\'adresses différentes : « Trop d\'essais » même avec le bon mot de passe', e_html('Trop d\'essais.'), $r[2]);
+egal('aucune connexion ouverte', 200, $r[0]);
+$r = req('POST', '/cle/connexion/options', '{}', ['Content-Type: application/json', 'Accept: application/json']);
+egal('la connexion par clé d\'accès n\'est pas freinée', 200, $r[0]);
+sql('DELETE FROM tentatives');
+connexion();

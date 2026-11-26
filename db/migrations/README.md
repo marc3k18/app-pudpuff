@@ -26,3 +26,4 @@ Le compte `pudpuff`@`localhost` n'a que SELECT, INSERT, UPDATE, DELETE : toute m
 | 015_notif_discret.sql | (à la publication) | R30 : réglage notif_discret |
 | 016_theme.sql | (à la publication) | R37 : réglage theme |
 | 017_cles_etrangeres.sql | (à la publication) | R42 : 7 clés étrangères (essayée sur une copie de la vraie base) |
+| 018_frein_global.sql | (à la publication) | R45 : réglage max_tentatives_global |

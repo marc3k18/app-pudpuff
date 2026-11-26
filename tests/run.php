@@ -671,6 +671,12 @@ if (!$racine) {
     }
 }
 
+section('R45 : frein global');
+egal('20 échecs, seuil 20 : pas de frein', 0, attente_globale(20, 1000, 20, 1010));
+egal('21 échecs : 60 secondes après le dernier', 50, attente_globale(21, 1000, 20, 1010));
+egal('21 échecs, une minute passée : on peut réessayer', 0, attente_globale(21, 1000, 20, 1060));
+egal('aucun échec daté : pas de frein', 0, attente_globale(30, null, 20, 1010));
+
 section('R40 : bornes des listes');
 egal('70 000 cigarettes dans un format : refusé', 'de 0 à 65 535 au plus.', probleme_borne('int', '70000', 65535));
 egal('65 535 : accepté', null, probleme_borne('int', '65535', 65535));

@@ -35,6 +35,7 @@ const REGLAGES_DEFS = [
     'session_jours' => ['Durée de la connexion (jours, 30 au plus)', 'Sécurité', 'int', 1, 30],
     'max_tentatives' => ['Échecs de connexion avant blocage d\'une heure', 'Sécurité', 'int', 3, 50],
     'mdp_min' => ['Longueur minimale du mot de passe', 'Sécurité', 'int', 8, 64],
+    'max_tentatives_global' => ['Échecs par mot de passe en 15 minutes, toutes adresses, avant une pause d\'une minute', 'Sécurité', 'int', 5, 1000],
     'theme' => ['Thème', 'Affichage', 'theme', 0, 0],
 ];
 

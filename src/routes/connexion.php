@@ -13,9 +13,9 @@ if ($chemin === '/connexion') {
     if (compte()) redirect('/');
     $erreur = '';
     if ($post) {
-        $attente = attente_connexion();
+        $attente = attente_connexion(true);
         if ($attente > 0) {
-            $erreur = 'Trop d\'essais. Réessaie dans ' . pluriel((int)ceil($attente / 60), 'minute', 'minutes') . '.';
+            $erreur = 'Trop d\'essais. Réessaie dans ' . pluriel((int)ceil($attente / 60), 'minute', 'minutes') . '. Ta clé d\'accès marche encore.';
         } else {
             $pw = (string)($_POST['mdp'] ?? '');
             $nom = trim((string)($_POST['nom'] ?? ''));
