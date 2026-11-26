@@ -159,6 +159,16 @@ if ($post && $chemin === '/ecart') {
     redirect('/');
 }
 
+if ($post && $chemin === '/ecart/note') {
+    $j = (string)($_POST['jour'] ?? '');
+    $e = ecart_hier();
+    if ($e && $e['jour'] === $j) {
+        $d = (string)($_POST['declencheur_id'] ?? '');
+        if (noter_reflexion($j, ctype_digit($d) && (int)$d > 0 ? (int)$d : null, clip($_POST['note'] ?? '', 200))) flash('Noté. Ça va t\'aider à voir venir.');
+    }
+    redirect('/');
+}
+
 if ($post && $chemin === '/bilan/zero') {
     $j = (string)($_POST['jour'] ?? '');
     if (date_valide($j) && $j <= aujourdhui() && fumees_jour($j) === 0) {
@@ -171,14 +181,28 @@ if ($post && $chemin === '/bilan/zero') {
 if ($chemin === '/') {
     $etat = etat_jour();
     $cartes = '';
-    $e = ecart_a_decider();
-    if ($e) {
+    // R28 : carte du lendemain d'un dépassement. Décision (pas sous H) et réflexion facultative, chacune tant qu'elle n'a pas de réponse.
+    $e = ecart_hier();
+    $decider = $e && $e['decision'] === null && $e['methode'] !== 'H';
+    $reflechir = $e && $e['declencheur_id'] === null && $e['note'] === null;
+    if ($decider || $reflechir) {
         $cartes .= '<section class="carte carte-ecart"><h2>Hier, ' . e(pluriel($e['fumees'], 'cigarette', 'cigarettes')) . ' pour un objectif de ' . e((string)$e['permises']) . '</h2>'
-            . '<p>Ça arrive. Comment tu veux continuer?</p>'
-            . form('/ecart', '<input type="hidden" name="jour" value="' . e($e['jour']) . '">'
-                . bouton('On continue le plan normal', 'btn', 'decision', 'continuer')
-                . bouton('Je reste au même palier encore ' . pluriel($e['jours'], 'jour', 'jours'), 'btn secondaire', 'decision', 'rester'), 'form rangee')
-            . '<p class="petit">Sans réponse aujourd\'hui, le plan continue normalement.</p></section>';
+            . '<p>Ça arrive.' . ($decider ? ' Comment tu veux continuer?' : '') . '</p>';
+        if ($decider) {
+            $cartes .= form('/ecart', '<input type="hidden" name="jour" value="' . e($e['jour']) . '">'
+                    . bouton('On continue le plan normal', 'btn', 'decision', 'continuer')
+                    . bouton('Je reste au même palier encore ' . pluriel($e['jours'], 'jour', 'jours'), 'btn secondaire', 'decision', 'rester'), 'form rangee')
+                . '<p class="petit">Sans réponse aujourd\'hui, le plan continue normalement.</p>';
+        }
+        if ($reflechir) {
+            $puces = '';
+            foreach (q('SELECT id, nom FROM declencheurs WHERE actif = 1 ORDER BY ordre, id')->fetchAll() as $d) $puces .= bouton($d['nom'], 'puce', 'declencheur_id', (string)$d['id']);
+            $cartes .= '<details class="reflexion"><summary>Qu\'est-ce qui a pesé hier? <small>(facultatif)</small></summary>'
+                . form('/ecart/note', '<input type="hidden" name="jour" value="' . e($e['jour']) . '"><div class="puces">' . $puces . '</div>'
+                    . champ('note', 'Ou en quelques mots', '', 'text', ['maxlength' => '200']) . bouton('Noter', 'btn secondaire'), 'form')
+                . '</details>';
+        }
+        $cartes .= '</section>';
     }
     $bilan = isset($_GET['bilan']) ? (string)$_GET['bilan'] : '';
     if ($bilan !== '' && date_valide($bilan) && $bilan <= aujourdhui()) $cartes .= carte_zero($bilan);

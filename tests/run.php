@@ -333,7 +333,9 @@ if (!$racine) {
         $fumer('2026-12-03 10:00', 8);
         $a('2026-12-04 09:00'); assurer_plan();
         egal('jour 4 : reste 154, 14', 14, $perm('2026-12-04'));
-        egal('aucun écart proposé sous H', 0, (int)q('SELECT COUNT(*) FROM ecarts')->fetchColumn());
+        egal('aucun écart à décider sous H (décision « continuer » déjà posée, R28)', 0, (int)q('SELECT COUNT(*) FROM ecarts WHERE decision IS NULL')->fetchColumn());
+        egal('sous H, l\'écart est noté pour la réflexion (jours 1 et 2)', 2, (int)q("SELECT COUNT(*) FROM ecarts WHERE decision = 'continuer'")->fetchColumn());
+        egal('sous H, aucune prolongation', 0, (int)q('SELECT COUNT(*) FROM plan_jours WHERE prolongation = 1')->fetchColumn());
 
         section('14. rattrapage');
         $a('2026-12-07 09:00'); assurer_plan();

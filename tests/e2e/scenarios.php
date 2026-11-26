@@ -314,3 +314,38 @@ sql("INSERT INTO badges_obtenus (badge_id, jour) VALUES (?, '2026-12-09')", [$b1
 contient('étape forcée dans la base d\'essai : la carte s\'affiche', 'Nouvelle étape : Premier jour sans cigarette', $h);
 absent('une seule fois', 'Nouvelle étape : Premier jour sans cigarette', get('/')[2]);
 egal('marquée vue', 1, (int)val('SELECT vu FROM badges_obtenus WHERE badge_id = ?', [$b1]));
+
+/* ---------- R28 : réflexion après un dépassement ---------- */
+section('R28');
+$bd = refaire_base();
+$heure = t('2026-12-03 09:00');
+connexion();
+jour1('2026-12-01');
+fumer(t('2026-12-02 10:00'), 16);
+[, , $h] = get('/');
+contient('carte du lendemain : la question facultative', 'Qu&#039;est-ce qui a pesé hier?', str_replace("Qu'est-ce", 'Qu&#039;est-ce', $h));
+contient('et les boutons de décision (méthode 0)', 'On continue le plan normal', $h);
+post('/ecart', ['jour' => '2026-12-02', 'decision' => 'continuer']);
+[, , $h] = get('/');
+absent('après la décision : plus de boutons', 'value="continuer"', $h);
+contient('la question reste tant qu\'il n\'y a pas de réponse', 'pesé hier', $h);
+$stress = (int)val("SELECT id FROM declencheurs WHERE nom = 'Stress'");
+post('/ecart/note', ['jour' => '2026-12-02', 'declencheur_id' => $stress, 'note' => '']);
+egal('réponse notée', [$stress, null], [(int)val("SELECT declencheur_id FROM ecarts WHERE jour = '2026-12-02'"), val("SELECT note FROM ecarts WHERE jour = '2026-12-02'")]);
+absent('après une réponse : la carte disparaît', 'pesé hier', get('/')[2]);
+contient('les réflexions se relisent dans Suivi', 'Tes réflexions', get('/suivi')[2]);
+// Sans réponse : rien n'est enregistré et rien n'est redemandé le lendemain
+fumer(t('2026-12-03 10:00'), 16);
+$heure = t('2026-12-05 09:00');
+egal('sans réponse : rien d\'enregistré', [null, null], [val("SELECT declencheur_id FROM ecarts WHERE jour = '2026-12-03'"), val("SELECT note FROM ecarts WHERE jour = '2026-12-03'")]);
+absent('le surlendemain : rien de redemandé', 'pesé hier', get('/')[2]);
+// Sous H : la carte de réflexion sans décision
+sql("INSERT INTO methodes_historique (effet, methode, params, horaire) VALUES ('2026-12-05', 'H', '{}', 0)");
+sql("UPDATE plan_jours SET methode = 'H' WHERE jour >= '2026-12-05'");
+post('/argent', ['format' => (int)val("SELECT id FROM formats_achat WHERE nom = 'Cartouche'"), 'quantite' => 1, 'prix' => '120,00', 'jour' => '2026-12-05']);
+fumer(t('2026-12-05 10:00'), 30);
+$heure = t('2026-12-06 09:00');
+[, , $h] = get('/');
+contient('sous H : la question', 'pesé hier', $h);
+absent('sous H : aucune décision proposée', 'On continue le plan normal', $h);
+egal('sous H : aucune prolongation possible', 'continuer', val("SELECT decision FROM ecarts WHERE jour = '2026-12-05'"));

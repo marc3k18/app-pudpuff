@@ -277,11 +277,19 @@ function figer_jours(string $aujourdhui): void
     foreach ($lignes as $l) {
         $c = cout_du_jour((string)$l['jour'], $achats, $prix, $nbC);
         q('UPDATE plan_jours SET termine = 1, prix_cents = ?, nb_cigs = ? WHERE jour = ? AND termine = 0', [$c['prix'], $c['nb'], $l['jour']]);
-        if ($l['methode'] !== 'H' && est_ecart(fumees_jour((string)$l['jour']), (int)$l['permises'])) {
-            q('INSERT IGNORE INTO ecarts (jour) VALUES (?)', [$l['jour']]);
-        }
+        if (est_ecart(fumees_jour((string)$l['jour']), (int)$l['permises'])) noter_ecart((string)$l['jour'], (string)$l['methode']);
     }
     verifier_badges();
+}
+
+/**
+ * Note l'écart d'une journée terminée. Sous H (R28), la décision « continuer » est posée tout de suite :
+ * la carte du lendemain propose seulement la réflexion, jamais une prolongation.
+ */
+function noter_ecart(string $jour, string $methode): void
+{
+    if ($methode === 'H') q("INSERT IGNORE INTO ecarts (jour, decision) VALUES (?, 'continuer')", [$jour]);
+    else q('INSERT IGNORE INTO ecarts (jour) VALUES (?)', [$jour]);
 }
 
 /** Recalcule la ligne d'aujourd'hui (non terminée) : achat de cartouche ou correction sous H (plan 3.2, 4.9). */
@@ -671,9 +679,10 @@ function corriger_declencheur(int $id, ?int $declencheur): bool
 function apres_correction(string $jour): void
 {
     $l = ligne_plan($jour);
-    if ($l && (int)$l['termine'] && $l['methode'] !== 'H') {
-        if (est_ecart(fumees_jour($jour), (int)$l['permises'])) q('INSERT IGNORE INTO ecarts (jour) VALUES (?)', [$jour]);
-        else q('DELETE FROM ecarts WHERE jour = ? AND decision IS NULL', [$jour]);
+    if ($l && (int)$l['termine']) {
+        if (est_ecart(fumees_jour($jour), (int)$l['permises'])) noter_ecart($jour, (string)$l['methode']);
+        // Plus d'écart : retiré s'il n'a reçu ni décision de Marc (decide_le) ni réflexion
+        else q('DELETE FROM ecarts WHERE jour = ? AND decide_le IS NULL AND declencheur_id IS NULL AND note IS NULL', [$jour]);
     }
     apres_changement_periode();
     verifier_badges();
@@ -735,6 +744,24 @@ function ecart_a_decider(): ?array
     $l = ligne_plan($hier);
     if (!$l || $l['methode'] === 'H') return null;
     return ['jour' => $hier, 'fumees' => fumees_jour($hier), 'permises' => (int)$l['permises'], 'jours' => reglage_int('jours_prolongation')];
+}
+
+/** R28 : l'écart d'hier, peu importe la décision et la méthode (document 11). Null s'il n'y en a pas. */
+function ecart_hier(): ?array
+{
+    $hier = jour_ajoute(aujourdhui(), -1);
+    $e = q('SELECT jour, decision, declencheur_id, note FROM ecarts WHERE jour = ?', [$hier])->fetch();
+    $l = ligne_plan($hier);
+    if (!$e || !$l) return null;
+    return $e + ['fumees' => fumees_jour($hier), 'permises' => (int)$l['permises'], 'methode' => (string)$l['methode'], 'jours' => reglage_int('jours_prolongation')];
+}
+
+/** R28 : réflexion sur l'écart d'hier (déclencheur et note facultatifs). Faux si rien à noter. */
+function noter_reflexion(string $jour, ?int $declencheur, ?string $note): bool
+{
+    if ($declencheur === null && $note === null) return false;
+    if ($declencheur !== null && !q('SELECT 1 FROM declencheurs WHERE id = ?', [$declencheur])->fetchColumn()) $declencheur = null;
+    return q('UPDATE ecarts SET declencheur_id = COALESCE(?, declencheur_id), note = COALESCE(?, note) WHERE jour = ?', [$declencheur, $note, $jour])->rowCount() > 0;
 }
 
 function decider_ecart(string $jour, string $decision): void

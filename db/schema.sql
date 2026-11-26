@@ -67,7 +67,9 @@ CREATE TABLE IF NOT EXISTS ecarts (
     jour DATE NOT NULL PRIMARY KEY,
     decision ENUM('continuer','rester') NULL,
     jours SMALLINT UNSIGNED NOT NULL DEFAULT 0,
-    decide_le DATETIME NULL
+    decide_le DATETIME NULL,
+    declencheur_id INT UNSIGNED NULL,
+    note VARCHAR(200) NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS declencheurs (

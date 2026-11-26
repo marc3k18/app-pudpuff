@@ -359,3 +359,5 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .case-bouton.fait::before { background: var(--ok); border-color: var(--ok); }
 .case-bouton.fait { color: var(--texte-2); }
 .carte-etape { border-left-color: var(--ok); }
+.reflexion summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .4rem; }
+.puces .puce { font: inherit; min-height: 44px; padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--trait); background: var(--fond); color: var(--texte); cursor: pointer; }

@@ -121,6 +121,14 @@ if ($chemin === '/suivi') {
     }
     $h .= '</section>';
 
+    // R28 : les réflexions notées après un dépassement
+    $refl = q('SELECT e.jour, d.nom, e.note FROM ecarts e LEFT JOIN declencheurs d ON d.id = e.declencheur_id WHERE e.declencheur_id IS NOT NULL OR e.note IS NOT NULL ORDER BY e.jour DESC LIMIT 30')->fetchAll();
+    if ($refl) {
+        $h .= '<section class="bloc"><h2>Tes réflexions</h2><p class="petit">Ce qui a pesé les jours au-dessus de l\'objectif.</p><ul class="liste-simple">';
+        foreach ($refl as $r) $h .= '<li><strong>' . e(date_fr((string)$r['jour'])) . '</strong> : ' . e(implode(', ', array_filter([(string)($r['nom'] ?? ''), (string)($r['note'] ?? '')]))) . '</li>';
+        $h .= '</ul></section>';
+    }
+
     $zeroOk = array_filter($jours, fn($j) => $j['fumees'] === 0 && $j['zero_confirme']);
     $zeroNon = array_filter($jours, fn($j) => $j['fumees'] === 0 && !$j['zero_confirme']);
     $h .= '<section class="bloc"><h2>Journées à zéro</h2><p>' . e(pluriel(count($zeroOk), 'journée confirmée', 'journées confirmées')) . ', ' . e(pluriel(count($zeroNon), 'journée sans saisie', 'journées sans saisie')) . '.</p>';
