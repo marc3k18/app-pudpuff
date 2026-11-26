@@ -102,7 +102,7 @@ Skills Web Design Guidelines et UI UX Pro Max : non installés, non cherchés, n
 ## 16. security-reviewer (étape 8)
 
 1. « Check authentication/authorization first » : revue de l'aiguillage `public/index.php` : seules /sante, le manifeste, les icônes, /connexion, /acces/JETON et /cle/connexion/* répondent sans connexion; tout le reste exige `compte()`, et /api/* répond 401 en JSON.
-2. « Run automated tools before manual review » : semgrep n'est pas installé sur le serveur (voir 18); `bin/verifier.sh` fait les vérifications automatiques possibles (syntaxe, secrets dans git, CSP, origine, fichiers servis), puis revue manuelle.
+2. « Run automated tools before manual review » : semgrep a tourné le 25 novembre 2026 (voir 18 et docs/semgrep.md); `bin/verifier.sh` fait les vérifications automatiques possibles (syntaxe, secrets dans git, CSP, origine, fichiers servis), puis revue manuelle.
 3. « Include remediation for each finding » : chaque point trouvé a été corrigé dans le même commit (voir le rapport final) : messages de la base masqués (503), événements trop anciens refusés, dimensions d'image limitées.
 
 ## 17. sharp-edges (étape 8)
@@ -113,6 +113,6 @@ Skills Web Design Guidelines et UI UX Pro Max : non installés, non cherchés, n
 
 ## 18. semgrep (étape 8)
 
-1. « Always use --metrics=off » : à appliquer si semgrep est installé un jour.
-2. « User must approve the scan plan (Step 3 is a hard gate) » : non applicable ici, semgrep n'a pas tourné.
-3. « Report what did not run » : semgrep n'est pas installé sur kaifi-home-app et l'installer touche les paquets du système (plan 14.3 : il faut l'accord de Marc). La revue a été faite avec security-reviewer et sharp-edges seulement, et c'est écrit dans le rapport.
+1. « Always use --metrics=off » : appliqué. semgrep 1.187.0 est installé dans /opt/semgrep (venv, avec l'accord de Marc du 25 novembre 2026) et toutes les commandes passent par run-scans.sh du skill, qui ajoute --metrics=off.
+2. « User must approve the scan plan » : Marc a donné son go. Plan : p/security-audit, p/secrets, p/php, p/phpcs-security-audit, p/javascript et les règles de Trail of Bits, elttam, kondukto, dotta et Apiiro.
+3. « Report what did not run » : les 10 analyses ont tourné. Celle d'elttam est partielle : ses règles Java ne se compilent pas, ce qui ne touche pas un projet en PHP et JavaScript. Le détail du tri est dans docs/semgrep.md.
