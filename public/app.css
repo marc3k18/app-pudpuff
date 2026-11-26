@@ -281,6 +281,10 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .puces { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
 .puces button { font: inherit; min-height: 48px; padding: .5rem 1rem; border-radius: 999px; border: 1px solid var(--trait); background: var(--fond); color: var(--texte); cursor: pointer; }
 .puces button.epuise { color: var(--texte-2); border-style: dashed; }
+/* Puces du déclencheur sous le message (R31) : pas de fenêtre, le compteur reste visible */
+.quoi { text-align: center; margin: -.2rem 0 1rem; }
+.quoi p { margin: 0; color: var(--texte-2); font-size: .92rem; }
+.quoi .puces { justify-content: center; margin: .4rem 0 0; }
 .minuteur { font-size: 4.5rem; font-weight: 800; font-stretch: 75%; text-align: center; margin: .5rem 0; font-variant-numeric: tabular-nums; }
 .truc { text-align: center; font-size: 1.1rem; min-height: 3em; }
 

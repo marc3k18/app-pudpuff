@@ -59,3 +59,16 @@ contient('Progrès : dépensé depuis le début', 'Dépensé depuis le début', 
 contient('Progrès : économie par rapport à avant', 'Économie par rapport à avant', $h);
 contient('Progrès : référence affichée', 'par rapport à 20 cigarettes par jour', $h);
 verifie('Progrès : le mot sauvé n\'est plus là', !preg_match('~[Ss]auvé~u', $h));
+
+/* ---------- R31 : déclencheur sans fenêtre ---------- */
+section('R31');
+[, , $h] = get('/');
+absent('plus de fenêtre « C\'était quoi? »', 'id="d-declencheur"', $h);
+contient('rangée de puces sous le message, cachée au départ', 'id="j-quoi" hidden', $h);
+egal('durée des puces dans l\'état (réglage question_secondes)', 10, etat_page($h)['question_s'] ?? null);
+$u = uuid();
+api('/api/evenements', ['evenements' => [['type' => 'cigarette', 'uuid' => $u, 'ts' => $heure * 1000]]]);
+egal('sans toucher de puce : la cigarette reste « Pas précisé »', null, val('SELECT declencheur_id FROM cigarettes WHERE uuid = ?', [$u]));
+$dec = (int)val("SELECT id FROM declencheurs WHERE nom = 'Café'");
+$r = api('/api/evenements', ['evenements' => [['type' => 'preciser', 'uuid' => $u, 'ts' => $heure * 1000, 'declencheur_id' => $dec]]]);
+egal('puce touchée (événement preciser, même hors ligne au retour du réseau) : déclencheur enregistré', $dec, (int)val('SELECT declencheur_id FROM cigarettes WHERE uuid = ?', [$u]));

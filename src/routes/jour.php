@@ -24,6 +24,7 @@ function etat_jour(): array
         'lever_ts' => instant_du_jour($auj, $lever) * 1000,
         'double_tap_s' => max(1, reglage_int('double_tap_s')),
         'question' => reglage('question_declencheur') === '1',
+        'question_s' => max(3, min(60, reglage_int('question_secondes') ?: 10)),
         'minuteur_min' => max(1, reglage_int('minuteur_min')),
         'serveur_ts' => maintenant() * 1000,
     ];
@@ -192,6 +193,7 @@ if ($chemin === '/') {
         . '<div class="rangee-cigs" id="j-rangee" role="img" aria-label="Cigarettes du jour"></div>'
         . '<p class="phrase" id="j-phrase"></p>'
         . '</section>'
+        . '<div class="quoi" id="j-quoi" hidden><p id="j-quoi-titre">C\'était quoi?</p><div class="puces" id="j-quoi-choix"></div></div>'
         . '<section class="infos">'
         . '<p id="j-derniere" class="info">' . icone('horloge', 18) . '<span></span></p>'
         . '<p id="j-prochaine" class="info" hidden>' . icone('horloge', 18) . '<span></span></p>'
@@ -226,11 +228,10 @@ function carte_zero(string $jour): string
         . '<p><a class="btn secondaire" href="/plus/corriger?jour=' . e($jour) . '">Corriger la journée</a></p></section>';
 }
 
-/** Fenêtres de l'écran principal (déclencheur, double tap, minuteur, plus tôt). Remplies par app.js. */
+/** Fenêtres de l'écran principal (double tap, minuteur, plus tôt). Remplies par app.js. Le déclencheur n'a plus de fenêtre (R31). */
 function dialogues(): string
 {
-    return '<dialog id="d-declencheur" class="feuille"><h2>C\'était quoi?</h2><div class="puces" id="d-declencheur-choix"></div><button type="button" class="lien" data-fermer>Passer</button></dialog>'
-        . '<dialog id="d-double" class="feuille"><h2>Encore une?</h2><p>Tu viens d\'en noter une il y a quelques secondes.</p><div class="rangee"><button type="button" class="btn" id="d-double-oui">Oui, une autre</button><button type="button" class="btn secondaire" data-fermer>Non, erreur</button></div></dialog>'
+    return '<dialog id="d-double" class="feuille"><h2>Encore une?</h2><p>Tu viens d\'en noter une il y a quelques secondes.</p><div class="rangee"><button type="button" class="btn" id="d-double-oui">Oui, une autre</button><button type="button" class="btn secondaire" data-fermer>Non, erreur</button></div></dialog>'
         . '<dialog id="d-envie" class="feuille"><h2>Laisse passer la vague</h2><p class="minuteur" id="d-envie-temps">5:00</p><p class="truc" id="d-envie-truc"></p>'
         . '<div class="rangee" id="d-envie-fin" hidden><p>Tu l\'as battue?</p><button type="button" class="btn" id="d-envie-oui">Oui!</button><button type="button" class="btn secondaire" id="d-envie-non">Non</button></div>'
         . '<button type="button" class="lien" id="d-envie-abandon">Arrêter le minuteur</button></dialog>'

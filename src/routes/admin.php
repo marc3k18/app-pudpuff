@@ -25,6 +25,7 @@ const REGLAGES_DEFS = [
     'notif_achat' => ['Achat attendu bientôt', 'Notifications', 'bool', 0, 1],
     'notif_achat_seuil_jours' => ['Achat attendu : seuil (jours de consommation)', 'Notifications', 'int', 1, 14],
     'question_declencheur' => ['Demander le déclencheur après chaque cigarette', 'Saisie', 'bool', 0, 1],
+    'question_secondes' => ['Temps pour choisir le déclencheur (secondes)', 'Saisie', 'int', 3, 60],
     'double_tap_s' => ['Protection contre le double tap (secondes)', 'Saisie', 'int', 1, 30],
     'minuteur_min' => ['Durée du minuteur d\'envie (minutes)', 'Saisie', 'int', 1, 30],
     'fenetre_moyenne' => ['Fenêtre des moyennes (jours)', 'Statistiques', 'int', 1, 90],

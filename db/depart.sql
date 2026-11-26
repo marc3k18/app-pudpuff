@@ -14,6 +14,7 @@ INSERT IGNORE INTO reglages (cle, valeur) VALUES
  ('silence_fin_min', '360'),
  ('jours_prolongation', '3'),
  ('question_declencheur', '1'),
+ ('question_secondes', '10'),
  ('minuteur_min', '5'),
  ('fenetre_moyenne', '7'),
  ('fenetre_graphique', '30'),

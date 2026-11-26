@@ -336,26 +336,31 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     if (etat.question) demanderDeclencheur(ev.uuid);
   };
 
+  /* Déclencheur (R31) : une rangée de puces sous le message, visible quelques secondes, qui disparaît seule.
+     Une nouvelle cigarette pendant ce temps recible les puces sur elle. Sous la méthode F : les moments. */
+  let quoiMin = null;
+  const cacherQuoi = () => { clearTimeout(quoiMin); $('#j-quoi').hidden = true; };
   const demanderDeclencheur = (cigUuid) => {
-    const d = $('#d-declencheur');
-    const box = $('#d-declencheur-choix');
+    const box = $('#j-quoi-choix');
     const m = etat.moments;
-    $('h2', d).textContent = m ? 'C\'était quel moment?' : 'C\'était quoi?';
+    $('#j-quoi-titre').textContent = m ? 'C\'était quel moment?' : 'C\'était quoi?';
     const items = m ? m.map((x) => ({ k: 'moment_id', id: x.id, nom: x.nom, epuise: x.fumees >= x.permis })).concat([{ k: 'moment_id', id: null, nom: 'Autre' }]) : etat.declencheurs.map((x) => ({ k: 'declencheur_id', id: x.id, nom: x.nom }));
-    box.innerHTML = '';
+    box.replaceChildren();
     for (const it of items) {
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = it.nom;
       if (it.epuise) b.className = 'epuise';
       b.addEventListener('click', async () => {
-        d.close();
+        cacherQuoi();
         await fileAjout({ type: 'preciser', uuid: cigUuid, ts: Date.now(), [it.k]: it.id });
         envoyer();
       });
       box.appendChild(b);
     }
-    ouvrir('#d-declencheur');
+    clearTimeout(quoiMin);
+    $('#j-quoi').hidden = false;
+    quoiMin = setTimeout(cacherQuoi, (etat.question_s || 10) * 1000);
   };
 
   $('#b-fume').addEventListener('click', () => {
