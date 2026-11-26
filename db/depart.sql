@@ -122,3 +122,13 @@ SELECT * FROM (SELECT 'Prévenir quelqu''un de confiance' AS t, 1 AS o UNION ALL
                SELECT 'Passer voir le pharmacien', 3 UNION ALL
                SELECT 'Choisir quoi faire à la place des 3 cigarettes les plus dures', 4) p
 WHERE NOT EXISTS (SELECT 1 FROM preparation_arret);
+
+-- Ressources vérifiées le 2026-11-26 (R23) : voir db/migrations/010_ressources_cat.sql
+INSERT INTO ressources (nom, telephone, url, details, ordre)
+SELECT 'Centres d''abandon du tabagisme (CAT)', '450 271-7620', 'https://www.quebecsanstabac.ca/jarrete/aide-personne',
+       'Un spécialiste en personne, sur rendez-vous. Le plus proche de L''Assomption : CLSC Meilleur, 193, boulevard Lacombe, Repentigny. Ailleurs dans Lanaudière : 579 593-4815.', 2
+WHERE NOT EXISTS (SELECT 1 FROM ressources WHERE url = 'https://www.quebecsanstabac.ca/jarrete/aide-personne');
+INSERT INTO ressources (nom, telephone, url, details, ordre)
+SELECT 'Cesser en toute confiance (Santé Canada)', NULL, 'https://www.canada.ca/fr/sante-canada/services/tabagisme-et-tabac/cesser-fumer.html',
+       'Les raisons d''arrêter, des objectifs à ta mesure et l''aide offerte près de chez toi.', 5
+WHERE NOT EXISTS (SELECT 1 FROM ressources WHERE url = 'https://www.canada.ca/fr/sante-canada/services/tabagisme-et-tabac/cesser-fumer.html');

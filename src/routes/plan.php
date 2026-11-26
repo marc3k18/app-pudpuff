@@ -421,7 +421,7 @@ if ($chemin === '/parcours') {
     $h .= '<p class="petit">Information seulement, sans conseil de traitement. Pour ce qui te convient : ton pharmacien, ton médecin ou la ligne J\'ARRÊTE.</p></section>';
 
     // Du monde pour m'aider (vient de Plus, Aide)
-    $h .= '<section class="bloc" id="aide"><h2>Du monde pour m\'aider</h2><p>Tu n\'es pas obligé de faire ça seul. Ces ressources sont gratuites.</p><ul class="ressources">';
+    $h .= '<section class="bloc" id="aide"><h2>Du monde pour m\'aider</h2><p>Tu n\'es pas obligé de faire ça seul.</p><ul class="ressources">';
     foreach (q('SELECT nom, telephone, url, details FROM ressources ORDER BY ordre, id')->fetchAll() as $r) {
         $h .= '<li><strong>' . e($r['nom']) . '</strong>';
         if ($r['telephone']) {
