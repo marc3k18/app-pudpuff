@@ -847,24 +847,6 @@ function message_du_jour(): ?array
     return $m + ['fumees' => $fumees];
 }
 
-/* ===================== Phrases d'encouragement (plan 7) ===================== */
-
-function phrase(string $contexte): string
-{
-    $r = q('SELECT texte FROM phrases WHERE contexte = ? AND actif = 1 ORDER BY RAND() LIMIT 1', [$contexte])->fetchColumn();
-    return $r === false ? '' : (string)$r;
-}
-
-/** Contexte de la phrase du jour selon le compteur. */
-function contexte_phrase(int $fumees, int $permises, int $minuteLocale): string
-{
-    if ($fumees > $permises) return 'depassement';
-    if ($permises > 0 && $fumees === $permises) return 'pile';
-    if ($fumees === 0 && $minuteLocale < 660) return 'matin';
-    if ($minuteLocale >= 1200) return 'soir';
-    return 'sous';
-}
-
 /* ===================== Horaire planifié du jour ===================== */
 
 function horaire_du_jour(string $jour, int $permises): array
@@ -879,6 +861,27 @@ function horaire_du_jour(string $jour, int $permises): array
 /* ===================== Remise à zéro et export (plan 10) ===================== */
 
 /* Remise à zéro : données effacées. Les réglages, les phrases, la méthode choisie et le compte restent. */
+/**
+ * R41 : écrit l'export (un CSV par table de TABLES_EXPORT) dans un ZIP. $bom : marque UTF-8 au début de chaque CSV
+ * (pour Excel), comme l'export de l'Administration; l'export d'avant une remise à zéro n'en a pas.
+ */
+function ecrire_export_zip(string $chemin, bool $bom): void
+{
+    $zip = new ZipArchive();
+    if ($zip->open($chemin, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) throw new RuntimeException('Export impossible.');
+    foreach (TABLES_EXPORT as $t) {
+        $rows = q('SELECT * FROM ' . $t)->fetchAll();
+        $fh = fopen('php://temp', 'w+');
+        if ($bom) fwrite($fh, "\xEF\xBB\xBF");
+        if ($rows) fputcsv($fh, array_keys($rows[0]), ',', '"', '');
+        foreach ($rows as $r) fputcsv($fh, array_values($r), ',', '"', '');
+        rewind($fh);
+        $zip->addFromString($t . '.csv', (string)stream_get_contents($fh));
+        fclose($fh);
+    }
+    $zip->close();
+}
+
 /** R46 : les exports gardés avant une remise à zéro sont effacés après ce nombre de jours. */
 const JOURS_EXPORTS = 90;
 

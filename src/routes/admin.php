@@ -296,19 +296,7 @@ if ($post && $chemin === '/admin/logo') {
 
 if ($chemin === '/admin/export') {
     $tmp = tempnam(sys_get_temp_dir(), 'pudpuff');
-    $zip = new ZipArchive();
-    $zip->open($tmp, ZipArchive::OVERWRITE);
-    foreach (TABLES_EXPORT as $t) {
-        $rows = q('SELECT * FROM ' . $t)->fetchAll();
-        $fh = fopen('php://temp', 'w+');
-        fwrite($fh, "\xEF\xBB\xBF");
-        if ($rows) fputcsv($fh, array_keys($rows[0]), ',', '"', '');
-        foreach ($rows as $r) fputcsv($fh, array_values($r), ',', '"', '');
-        rewind($fh);
-        $zip->addFromString($t . '.csv', (string)stream_get_contents($fh));
-        fclose($fh);
-    }
-    $zip->close();
+    ecrire_export_zip($tmp, true);
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="pudpuff-export-' . aujourdhui() . '.zip"');
     header('Cache-Control: no-store');
@@ -326,18 +314,7 @@ if ($post && $chemin === '/admin/remise-a-zero') {
     // Un export est produit juste avant, dans storage (lisible par l'appli seulement)
     $dir = STORAGE . '/exports';
     if (!is_dir($dir)) mkdir($dir, 0750, true);
-    $zip = new ZipArchive();
-    $zip->open($dir . '/avant-remise-a-zero-' . gmdate('Ymd-His') . '.zip', ZipArchive::CREATE);
-    foreach (TABLES_EXPORT as $t) {
-        $rows = q('SELECT * FROM ' . $t)->fetchAll();
-        $fh = fopen('php://temp', 'w+');
-        if ($rows) fputcsv($fh, array_keys($rows[0]), ',', '"', '');
-        foreach ($rows as $r) fputcsv($fh, array_values($r), ',', '"', '');
-        rewind($fh);
-        $zip->addFromString($t . '.csv', (string)stream_get_contents($fh));
-        fclose($fh);
-    }
-    $zip->close();
+    ecrire_export_zip($dir . '/avant-remise-a-zero-' . gmdate('Ymd-His') . '.zip', false);
     // R46 : l'export reste lisible par l'appli seulement, et les vieux exports sont purgés
     foreach (glob($dir . '/avant-remise-a-zero-*.zip') ?: [] as $fz) @chmod($fz, 0640);
     purger_exports();

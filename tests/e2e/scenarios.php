@@ -501,3 +501,31 @@ section('R47');
 $r = get('/');
 egal('Cross-Origin-Opener-Policy', 'same-origin', $r[1]['cross-origin-opener-policy'][0] ?? null);
 egal('Cross-Origin-Resource-Policy', 'same-origin', $r[1]['cross-origin-resource-policy'][0] ?? null);
+
+/* ---------- R41 : export factorisé, mêmes fichiers qu'avant ---------- */
+section('R41');
+[$code, $ent, $zipbin] = get('/admin/export');
+egal('export : 200', 200, $code);
+$fz = tempnam(sys_get_temp_dir(), 'pp41');
+file_put_contents($fz, $zipbin);
+$z = new ZipArchive();
+$z->open($fz);
+// Ancienne façon d'écrire l'export (copie du code de la version 1.0.1), sur la même base d'essai
+preg_match("~const TABLES_EXPORT = \\[([^\\]]+)\\]~", (string)file_get_contents(__DIR__ . '/../../src/donnees.php'), $mt);
+$tables41 = array_map(fn($x) => trim($x, " '"), explode(',', $mt[1]));
+$pareil = true; $vus = 0;
+foreach ($tables41 as $t) {
+    $rows = sql('SELECT * FROM ' . $t);
+    $fh = fopen('php://temp', 'w+');
+    fwrite($fh, "\xEF\xBB\xBF");
+    if ($rows) fputcsv($fh, array_keys($rows[0]), ',', '"', '');
+    foreach ($rows as $r) fputcsv($fh, array_values($r), ',', '"', '');
+    rewind($fh);
+    $attendu = (string)stream_get_contents($fh);
+    fclose($fh);
+    $vus++;
+    if ($z->getFromName($t . '.csv') !== $attendu) { $pareil = false; verifie('export identique : ' . $t, false); }
+}
+verifie('chaque CSV est identique à l\'ancienne façon (' . $vus . ' tables)', $pareil && $vus === $z->numFiles, $z->numFiles);
+$z->close();
+unlink($fz);
