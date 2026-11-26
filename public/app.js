@@ -296,6 +296,9 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
       if (!file.length) { await rafraichir(); return; }
       const j = await postJson('/api/evenements', { evenements: file });
       await fileRetirer(file.map((x) => x.ordre));
+      // R11 : un événement refusé par le serveur ne disparaît pas en silence
+      const refus = (j.resultats || []).find((x) => x.resultat !== 'ok');
+      if (refus) bandeau('Une saisie n\'a pas été enregistrée : ' + refus.resultat, null, null, 10000);
       const reste = await fileTout();
       etat = appliquer(j.etat, reste);
       try { localStorage.setItem('pudpuff-etat', JSON.stringify(j.etat)); } catch (_) {}
