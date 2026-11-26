@@ -59,6 +59,11 @@ function traiter_evenement(array $ev): string
     if (!uuid_valide($uuid)) return 'identifiant invalide';
     $ts = (int)floor(((float)($ev['ts'] ?? 0)) / 1000);
     if ($ts <= 0) $ts = maintenant();
+    // Un événement en retard est accepté, mais pas avant le jour 1 ni plus de 30 jours en arrière
+    if (in_array($type, ['cigarette', 'envie'], true)) {
+        $j = jour_de(min($ts, maintenant()));
+        if ($j < date_depart() || jours_entre($j, aujourdhui()) > 30) return 'Heure trop ancienne : pas enregistrée.';
+    }
     $id = fn(string $k) => isset($ev[$k]) && is_numeric($ev[$k]) ? (int)$ev[$k] : null;
     switch ($type) {
         case 'cigarette':
@@ -93,6 +98,11 @@ if ($post && $chemin === '/api/evenements') {
         if (!is_array($ev)) continue;
         try {
             $r = traiter_evenement($ev);
+        } catch (PDOException $ex) {
+            // Détail technique au journal seulement
+            error_log('pudpuff événement : ' . $ex->getMessage());
+            // 503 : le téléphone garde toute sa file et réessaiera; rien n'est perdu
+            json_out(['erreur' => 'Erreur du serveur, réessaie plus tard.'], 503);
         } catch (RuntimeException $ex) {
             $r = $ex->getMessage();
         }

@@ -228,7 +228,20 @@ if ($chemin === '/plan') {
     }
 
     $h .= '<section class="bloc"><h2>Changer de méthode</h2><p class="petit">Une seule méthode à la fois. Le changement commence demain; aujourd\'hui garde son objectif.</p><ul class="methodes">';
-    foreach (NOMS_METHODES as $k => $n) $h .= '<li><a href="/plan/methode?m=' . e(rawurlencode((string)$k)) . '">' . e($n) . '</a></li>';
+    $desc = [
+        '0' => 'Le même maximum chaque jour.',
+        'A' => 'Une cigarette de moins à intervalle régulier.',
+        'G' => 'Une de moins chaque semaine.',
+        'B' => 'Une baisse en pourcentage, au moins une par semaine.',
+        'C' => 'Tu choisis le palier et la date; la baisse se répartit.',
+        'D' => 'Un délai minimum entre deux cigarettes, qui grandit chaque jour.',
+        'F' => 'Tes moments de la journée, retirés du plus facile au plus dur.',
+        'H' => 'Faire durer la cartouche jusqu\'au prochain achat.',
+    ];
+    foreach (NOMS_METHODES as $k => $n) {
+        $cur = $act && (string)$act['methode'] === (string)$k ? ' aria-current="true"' : '';
+        $h .= '<li><a href="/plan/methode?m=' . e(rawurlencode((string)$k)) . '"' . $cur . '>' . e($n) . '<small>' . e($desc[$k]) . '</small></a></li>';
+    }
     $h .= '</ul></section>';
 
     $p = pause_en_cours();

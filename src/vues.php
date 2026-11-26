@@ -6,7 +6,7 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 1;
+const VERSION_CSS = 2;
 const VERSION_JS = 1;
 
 function entetes_securite(): void

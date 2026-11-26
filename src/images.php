@@ -35,7 +35,8 @@ function probleme_logo(string $chemin, int $taille): ?string
     if ($info === false) return 'Ce fichier n\'est pas une image lisible. Utilise un PNG, un JPEG ou un WebP.';
     if (!in_array($info[2], [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP], true)) return 'Format refusé : utilise un PNG, un JPEG ou un WebP (le SVG ne peut pas être converti ici sans librairie).';
     if (min($info[0], $info[1]) < LOGO_MIN_PX) return 'L\'image doit faire au moins ' . LOGO_MIN_PX . ' pixels de côté.';
-    if ($info[0] > 6000 || $info[1] > 6000) return 'L\'image est trop grande (6000 pixels au plus).';
+    // Limite de dimensions : une image décompressée trop grande épuiserait la mémoire de PHP
+    if ($info[0] > 4096 || $info[1] > 4096) return 'L\'image est trop grande (4096 pixels de côté au plus).';
     return null;
 }
 

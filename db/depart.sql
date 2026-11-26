@@ -67,8 +67,8 @@ WHERE NOT EXISTS (SELECT 1 FROM badges);
 
 INSERT INTO ressources (nom, telephone, url, details, ordre)
 SELECT * FROM (SELECT 'Ligne J''ARRÊTE' AS n, '1 866 527-7383' AS t, NULL AS u, 'Lundi au jeudi de 8 h à 21 h, vendredi de 8 h à 20 h. Gratuit et confidentiel.' AS d, 1 AS o UNION ALL
-               SELECT 'SMAT, soutien par texto', NULL, 'https://smat.ca', 'Des messages texte pour t''accompagner pendant l''arrêt.', 2 UNION ALL
-               SELECT 'Site J''ARRÊTE', NULL, 'https://quebecsanstabac.ca', 'Conseils, outils et ressources pour arrêter.', 3 UNION ALL
+               SELECT 'SMAT, soutien par texto', NULL, 'https://smat.ca', 'Messages texte pour t''accompagner pendant l''arrêt. Selon le site, les inscriptions sont suspendues pour l''instant.', 2 UNION ALL
+               SELECT 'Site J''ARRÊTE (Québec sans tabac)', NULL, 'https://quebecsanstabac.ca/jarrete', 'Conseils, outils et ressources pour arrêter.', 3 UNION ALL
                SELECT 'Ton pharmacien', NULL, NULL, 'Aides à l''arrêt (timbres, gommes, etc.). Vérifie ce que ton assurance couvre.', 4) d
 WHERE NOT EXISTS (SELECT 1 FROM ressources);
 

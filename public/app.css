@@ -44,6 +44,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
@@ -231,7 +232,11 @@ legend { font-weight: 700; margin-bottom: .5rem; font-size: 1.1rem; }
 .menu a span { display: grid; }
 .menu .ic { color: var(--filtre); }
 .methodes { list-style: none; padding: 0; display: grid; gap: .4rem; }
-.methodes a { display: block; padding: .8rem 1rem; border: 1px solid var(--trait); border-radius: var(--rayon); color: var(--texte); text-decoration: none; font-weight: 600; }
+.methodes { gap: 0; }
+.methodes a { display: grid; gap: .1rem; padding: .75rem 0 .75rem .9rem; border-left: 3px solid var(--trait); color: var(--texte); text-decoration: none; font-weight: 650; }
+.methodes a small { font-weight: 400; }
+.methodes a[aria-current="true"] { border-left-color: var(--filtre); }
+.methodes a[aria-current="true"]::after { content: "En vigueur"; font-size: .8rem; font-weight: 600; color: var(--filtre); }
 .horaire { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .3rem; }
 .horaire li.pris input { text-decoration: line-through; color: var(--texte-2); }
 .chiffres-cles { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; margin: 1rem 0 0; }

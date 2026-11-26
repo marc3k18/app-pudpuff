@@ -98,3 +98,21 @@ Lu dans claude.ai (skill `frontend-design`), absent du serveur.
 2. « Spend your boldness in one place. » : l'audace est dans le grand compteur du jour et la rangée de cigarettes; le reste (achats, réglages, stats) reste sobre et discipliné.
 3. Liste des marques d'une page générée à éviter (étiquettes en majuscules espacées, « A · B · C », flèches ajoutées aux boutons, cartes identiques avec la même ombre) et « A CTA says exactly what happens when it is used » : boutons nommés par l'action (« J'en ai fumé une », « Annuler la dernière »), mêmes mots dans les confirmations, aucun tiret long ni moyen.
 Skills Web Design Guidelines et UI UX Pro Max : non installés, non cherchés, non lus.
+
+## 16. security-reviewer (étape 8)
+
+1. « Check authentication/authorization first » : revue de l'aiguillage `public/index.php` : seules /sante, le manifeste, les icônes, /connexion, /acces/JETON et /cle/connexion/* répondent sans connexion; tout le reste exige `compte()`, et /api/* répond 401 en JSON.
+2. « Run automated tools before manual review » : semgrep n'est pas installé sur le serveur (voir 18); `bin/verifier.sh` fait les vérifications automatiques possibles (syntaxe, secrets dans git, CSP, origine, fichiers servis), puis revue manuelle.
+3. « Include remediation for each finding » : chaque point trouvé a été corrigé dans le même commit (voir le rapport final) : messages de la base masqués (503), événements trop anciens refusés, dimensions d'image limitées.
+
+## 17. sharp-edges (étape 8)
+
+1. « Dangerous Defaults ... What happens with timeout=0? max_attempts=0? » : chaque réglage numérique de l'Administration a un minimum et un maximum (`REGLAGES_DEFS`); durée de connexion bornée de 1 à 30 jours, tentatives au moins 3, durée de cartouche au moins 1.
+2. « Silent Failures ... Errors that don't surface » : une erreur de base pendant l'envoi de la file répond 503 au lieu d'un faux succès, pour que le téléphone garde ses événements.
+3. « Stringly-Typed Security » : les noms de tables et de colonnes de l'Administration viennent de listes constantes (`LISTES`), jamais de la requête; les liens externes doivent commencer par https://.
+
+## 18. semgrep (étape 8)
+
+1. « Always use --metrics=off » : à appliquer si semgrep est installé un jour.
+2. « User must approve the scan plan (Step 3 is a hard gate) » : non applicable ici, semgrep n'a pas tourné.
+3. « Report what did not run » : semgrep n'est pas installé sur kaifi-home-app et l'installer touche les paquets du système (plan 14.3 : il faut l'accord de Marc). La revue a été faite avec security-reviewer et sharp-edges seulement, et c'est écrit dans le rapport.
