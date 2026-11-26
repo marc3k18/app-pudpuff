@@ -168,3 +168,21 @@ egal('noter un achat : retour à /argent', '/argent', lieu($r));
 contient('origine du coût : le dernier achat', 'selon ton dernier achat', get('/argent')[2]);
 $r = post('/achats', ['format' => (int)val("SELECT id FROM formats_achat WHERE nom = 'Paquet simple'"), 'quantite' => 1, 'prix' => '16,25', 'jour' => '2026-12-09']);
 egal('ancien formulaire /achats en cache : achat noté quand même', 2, (int)val('SELECT COUNT(*) FROM achats'));
+
+/* ---------- R17 : prix de cartouche antidaté ---------- */
+section('R17');
+$bd = refaire_base();
+$heure = t('2026-12-05 09:00');
+connexion();
+jour1('2026-12-01');
+fumer(t('2026-12-01 10:00'), 10);
+get('/');
+$avant = sql('SELECT jour, prix_cents FROM plan_jours ORDER BY jour');
+[$c, , $h] = post('/admin/prix', ['prix' => '130,00', 'effet' => '2026-12-02']);
+egal('prix antidaté : page de confirmation', 200, $c);
+contient('liste les journées touchées', '2 déc.', $h);
+absent('le 1er déc. (avant la date) n\'est pas touché', '>1er déc.<', $h);
+egal('prix antidaté : aucun changement avant la confirmation', [$avant, 1], [sql('SELECT jour, prix_cents FROM plan_jours ORDER BY jour'), (int)val('SELECT COUNT(*) FROM prix_cartouche')]);
+post('/admin/prix', ['prix' => '130,00', 'effet' => '2026-12-02', 'confirmer' => '1']);
+egal('après confirmation : journées du 2 au 4 recalculées', [12000, 13000, 13000, 13000], array_map('intval', array_column(sql("SELECT prix_cents FROM plan_jours WHERE termine = 1 ORDER BY jour"), 'prix_cents')));
+contient('explication dans l\'Administration', 'Sert tant qu\'aucun achat n\'est noté', get('/admin')[2]);

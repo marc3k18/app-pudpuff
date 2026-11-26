@@ -121,12 +121,24 @@ if ($post && $chemin === '/admin/fuseau') {
 if ($post && $chemin === '/admin/prix') {
     $p = prix_en_cents($_POST['prix'] ?? '');
     $d = (string)($_POST['effet'] ?? '');
-    if (!is_int($p) || $p <= 0 || !date_valide($d)) flash('Prix ou date invalide.');
-    else {
+    if (!is_int($p) || $p <= 0 || !date_valide($d)) { flash('Prix ou date invalide.'); redirect('/admin#g-cigarettes'); }
+    // R17 : une date passée réécrit des journées terminées : aperçu et confirmation d'abord, rien n'est changé avant
+    if ($d < aujourdhui() && empty($_POST['confirmer'])) {
+        $eff = effet_prix_passe($d, $p);
+        $l = '';
+        foreach ($eff as $x) $l .= '<tr><td>' . e(date_fr($x['jour'])) . '</td><td>' . e(argent($x['avant'])) . '</td><td>' . e(argent($x['apres'])) . '</td></tr>';
+        $h = '<section class="bloc"><h1>Prix de cartouche à partir du ' . e(date_fr($d, true)) . '</h1>'
+            . '<p>' . e(argent($p)) . ' la cartouche. ' . ($eff ? 'Le coût de ces journées déjà terminées va changer :' : 'Aucune journée terminée n\'est touchée : un achat noté fixe déjà leur coût.') . '</p>'
+            . ($eff ? '<table class="tableau"><thead><tr><th>Jour</th><th>Économie avant</th><th>Économie après</th></tr></thead><tbody>' . $l . '</tbody></table>' : '')
+            . form('/admin/prix', '<input type="hidden" name="prix" value="' . e((string)$_POST['prix']) . '"><input type="hidden" name="effet" value="' . e($d) . '"><input type="hidden" name="confirmer" value="1">' . bouton('Confirmer et recalculer', 'btn'), 'form')
+            . '<p><a href="/admin#g-cigarettes">Annuler</a></p></section>';
+        page('Confirmer le prix', $h, '/plus');
+    }
+    transaction(function () use ($d, $p): void {
         q('INSERT INTO prix_cartouche (effet, prix_cents) VALUES (?, ?) ON DUPLICATE KEY UPDATE prix_cents = VALUES(prix_cents)', [$d, $p]);
         if ($d < aujourdhui()) refiger_couts($d);
-        flash('Prix de cartouche enregistré à partir du ' . date_fr($d) . '.');
-    }
+    });
+    flash('Prix de cartouche enregistré à partir du ' . date_fr($d) . '.');
     redirect('/admin#g-cigarettes');
 }
 
@@ -279,7 +291,7 @@ if ($chemin === '/admin') {
         $extra = '';
         if ($g === 'Cigarettes') {
             $px = q('SELECT effet, prix_cents FROM prix_cartouche ORDER BY effet DESC LIMIT 5')->fetchAll();
-            $extra = '<h3>Prix de la cartouche</h3><ul class="liste-simple">' . implode('', array_map(fn($p) => '<li>' . e(argent((int)$p['prix_cents'])) . ' depuis le ' . e(date_fr((string)$p['effet'])) . '</li>', $px)) . '</ul>'
+            $extra = '<h3>Prix de la cartouche</h3><p class="petit">Sert tant qu\'aucun achat n\'est noté. Ensuite, le coût suit ton dernier achat.</p><ul class="liste-simple">' . implode('', array_map(fn($p) => '<li>' . e(argent((int)$p['prix_cents'])) . ' depuis le ' . e(date_fr((string)$p['effet'])) . '</li>', $px)) . '</ul>'
                 . form('/admin/prix', champ('prix', 'Nouveau prix ($)', '', 'text', ['inputmode' => 'decimal', 'required' => true]) . champ('effet', 'À partir du', aujourdhui(), 'date', ['required' => true]) . bouton('Enregistrer le prix', 'btn secondaire'), 'form')
                 . '<p><a href="/admin/liste/formats_achat">Formats d\'achat</a></p>';
         }

@@ -446,6 +446,28 @@ function effet_achat_passe(string $jour, int $prixTotal, int $nb): array
     return $out;
 }
 
+/**
+ * R17 : effet d'un prix de cartouche entré avec une date passée. Journées terminées dont le coût changerait
+ * (celles qui n'ont pas d'achat antérieur et que ce prix toucherait), avec l'économie avant et après.
+ */
+function effet_prix_passe(string $effet, int $prixCents): array
+{
+    $hist = array_values(array_filter(prix_hist(), fn($x) => (string)$x['effet'] !== $effet));
+    $hist[] = ['effet' => $effet, 'prix_cents' => $prixCents];
+    usort($hist, fn($a, $b) => strcmp((string)$a['effet'], (string)$b['effet']));
+    $achats = achats_pour_cout();
+    $nbC = reglage_int('nb_cartouche');
+    $out = [];
+    foreach (jours_termines() as $j) {
+        if ($j['jour'] < $effet) continue;
+        $l = ligne_plan($j['jour']);
+        $c = cout_du_jour($j['jour'], $achats, $hist, $nbC);
+        if ($c['prix'] === (int)$l['prix_cents'] && $c['nb'] === (int)$l['nb_cigs']) continue;
+        $out[] = ['jour' => $j['jour'], 'avant' => $j['sauve'], 'apres' => argent_jour($j['fumees'], $j['reference'], $c['prix'], $c['nb'])['sauve']];
+    }
+    return $out;
+}
+
 /** Fige à nouveau le coût des journées terminées touchées par un achat à date passée (exception 1 du plan 3.2). */
 function refiger_couts(string $depuis): int
 {
