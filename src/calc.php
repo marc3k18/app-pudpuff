@@ -799,6 +799,25 @@ function prix_en_cents(mixed $s): int|false|null
     return (int)$m[1] * 100 + (int)str_pad($m[2] ?? '0', 2, '0');
 }
 
+/**
+ * R40 : problème de borne d'une valeur saisie dans une liste de l'Administration, null si la valeur est acceptable.
+ * $type : int, prix, texte (les autres types sont bornés par leur liste de choix). Une valeur vide est acceptée
+ * (le premier champ requis est vérifié à part).
+ */
+function probleme_borne(string $type, string $brut, ?int $max): ?string
+{
+    $v = trim($brut);
+    if ($v === '') return null;
+    if ($type === 'int') {
+        if (!preg_match('~^\d+$~', $v)) return 'un nombre entier, sans signe.';
+        if ($max !== null && (strlen(ltrim($v, '0')) > 12 || (int)$v > $max)) return 'de 0 à ' . number_format($max, 0, ',', ' ') . ' au plus.';
+        return null;
+    }
+    if ($type === 'prix') return prix_en_cents($v) === false ? 'un montant comme 12,50.' : null;
+    if ($type === 'texte' && $max !== null && mb_strlen($v) > $max) return $max . ' caractères au plus.';
+    return null;
+}
+
 /** « 06:30 » en minutes depuis minuit, null si invalide. */
 function hm_en_minutes(string $s): ?int
 {

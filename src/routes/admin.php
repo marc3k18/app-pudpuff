@@ -41,28 +41,35 @@ const REGLAGES_DEFS = [
 /** R37 : choix du thème. auto suit le téléphone. */
 const THEMES = ['auto' => 'Automatique (comme le téléphone)', 'sombre' => 'Sombre', 'clair' => 'Clair'];
 
-/** Listes modifiables : table => [titre, colonnes [nom => [libellé, type]]] (type : texte, int, bool, url, contexte, typebadge, prix). */
+/**
+ * Listes modifiables : table => [titre, colonnes [nom => [libellé, type, maximum]]].
+ * Types : texte, int, bool, url, contexte, typebadge, prix, declencheur, seuil.
+ * R40 : le maximum suit la colonne de la base (longueur du VARCHAR, 65 535 pour SMALLINT UNSIGNED, 32 767 pour ordre,
+ * 5 pour la difficulté). Une valeur hors borne donne un message clair au lieu d'une erreur 500.
+ */
 const LISTES = [
-    'declencheurs' => ['Déclencheurs', ['nom' => ['Nom', 'texte', 60], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool'], 'plan' => ['Plan « quand, alors »', 'texte', 200]]],
-    'moments' => ['Moments (méthode F)', ['nom' => ['Nom', 'texte'], 'quantite' => ['Quantité par jour', 'int'], 'difficulte' => ['Difficulté (1 à 5)', 'int'], 'ordre' => ['Ordre', 'int'], 'declencheur_id' => ['Déclencheur lié', 'declencheur'], 'actif' => ['Actif', 'bool']]],
-    'formats_achat' => ['Formats d\'achat', ['nom' => ['Nom', 'texte'], 'nb_cigs' => ['Cigarettes', 'int'], 'prix_cents' => ['Prix habituel ($)', 'prix'], 'ouvre_decompte' => ['Ouvre un décompte', 'bool'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
-    'phrases' => ['Phrases d\'encouragement', ['contexte' => ['Contexte', 'contexte'], 'texte' => ['Texte', 'texte'], 'actif' => ['Active', 'bool']]],
-    'trucs' => ['Trucs du minuteur', ['texte' => ['Texte', 'texte'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
-    'badges' => ['Étapes et badges', ['type' => ['Type', 'typebadge'], 'nom' => ['Nom', 'texte'], 'description' => ['Description', 'texte'], 'seuil' => ['Seuil (jours, ou cents pour l\'économie)', 'int'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
-    'etapes_sante' => ['Étapes santé (Le jour où tu arrêtes)', ['delai_minutes' => ['Délai (minutes)', 'int'], 'delai_texte' => ['Délai affiché', 'texte'], 'texte' => ['Texte', 'texte'], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int']]],
-    'fiches_info' => ['Fiches « Les aides pour arrêter »', ['titre' => ['Titre', 'texte', 100], 'texte' => ['Texte', 'texte', 800], 'source_nom' => ['Source (nom)', 'texte', 100], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Active (relue et approuvée)', 'bool']]],
-    'preparation_arret' => ['Préparation à l\'arrêt', ['texte' => ['Texte', 'texte', 200], 'fait' => ['Fait', 'bool'], 'ordre' => ['Ordre', 'int']]],
-    'ressources' => ['Ressources d\'aide', ['nom' => ['Nom', 'texte'], 'telephone' => ['Téléphone', 'texte'], 'url' => ['Site', 'url'], 'details' => ['Détails', 'texte'], 'ordre' => ['Ordre', 'int']]],
+    'declencheurs' => ['Déclencheurs', ['nom' => ['Nom', 'texte', 60], 'ordre' => ['Ordre', 'int', 32767], 'actif' => ['Actif', 'bool'], 'plan' => ['Plan « quand, alors »', 'texte', 200]]],
+    'moments' => ['Moments (méthode F)', ['nom' => ['Nom', 'texte', 60], 'quantite' => ['Quantité par jour', 'int', 65535], 'difficulte' => ['Difficulté (1 à 5)', 'int', 5], 'ordre' => ['Ordre', 'int', 32767], 'declencheur_id' => ['Déclencheur lié', 'declencheur'], 'actif' => ['Actif', 'bool']]],
+    'formats_achat' => ['Formats d\'achat', ['nom' => ['Nom', 'texte', 60], 'nb_cigs' => ['Cigarettes', 'int', 65535], 'prix_cents' => ['Prix habituel ($)', 'prix'], 'ouvre_decompte' => ['Ouvre un décompte', 'bool'], 'ordre' => ['Ordre', 'int', 32767], 'actif' => ['Actif', 'bool']]],
+    'phrases' => ['Phrases d\'encouragement', ['contexte' => ['Contexte', 'contexte'], 'texte' => ['Texte', 'texte', 300], 'actif' => ['Active', 'bool']]],
+    'trucs' => ['Trucs du minuteur', ['texte' => ['Texte', 'texte', 200], 'ordre' => ['Ordre', 'int', 32767], 'actif' => ['Actif', 'bool']]],
+    'badges' => ['Étapes et badges', ['type' => ['Type', 'typebadge'], 'nom' => ['Nom', 'texte', 80], 'description' => ['Description', 'texte', 200], 'seuil' => ['Seuil (jours, pourcentage, ou dollars pour l\'économie)', 'seuil', 1000000], 'ordre' => ['Ordre', 'int', 32767], 'actif' => ['Actif', 'bool']]],
+    'etapes_sante' => ['Étapes santé (Le jour où tu arrêtes)', ['delai_minutes' => ['Délai (minutes)', 'int', 10000000], 'delai_texte' => ['Délai affiché', 'texte', 60], 'texte' => ['Texte', 'texte', 400], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int', 32767]]],
+    'fiches_info' => ['Fiches « Les aides pour arrêter »', ['titre' => ['Titre', 'texte', 100], 'texte' => ['Texte', 'texte', 800], 'source_nom' => ['Source (nom)', 'texte', 100], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int', 32767], 'actif' => ['Active (relue et approuvée)', 'bool']]],
+    'preparation_arret' => ['Préparation à l\'arrêt', ['texte' => ['Texte', 'texte', 200], 'fait' => ['Fait', 'bool'], 'ordre' => ['Ordre', 'int', 32767]]],
+    'ressources' => ['Ressources d\'aide', ['nom' => ['Nom', 'texte', 100], 'telephone' => ['Téléphone', 'texte', 30], 'url' => ['Site', 'url'], 'details' => ['Détails', 'texte', 400], 'ordre' => ['Ordre', 'int', 32767]]],
 ];
 
 const CONTEXTES_PHRASES = ['sous' => 'Sous l\'objectif', 'pile' => 'Pile sur l\'objectif', 'depassement' => 'Dépassement', 'envie' => 'Envie résistée', 'palier' => 'Nouveau palier', 'serie' => 'Série de jours réussis', 'cartouche' => 'Cartouche qui dépasse la cible', 'matin' => 'Matin', 'soir' => 'Soir'];
 const TYPES_BADGES = ['serie' => 'Jours de suite dans l\'objectif', 'cartouche' => 'Cartouche qui dure', 'sauve' => 'Économie par rapport à avant', 'palier' => 'Premier palier plus bas', 'zero' => 'Premier jour sans cigarette', 'baisse' => 'Première baisse (seuil en %)', 'periode' => 'Cartouche qui se rend à la cible'];
 
-function valeur_liste(string $type, mixed $v, ?int $max = null): mixed
+function valeur_liste(string $type, mixed $v, ?int $max = null, string $typebadge = ''): mixed
 {
     $v = is_string($v) ? trim($v) : $v;
     return match ($type) {
-        'int' => is_numeric($v) ? max(0, min(1000000, (int)$v)) : 0,
+        'int' => is_numeric($v) ? max(0, min($max ?? 1000000, (int)$v)) : 0,
+        // R40 : seuil d'un badge d'économie lu en dollars (converti une seule fois, ici)
+        'seuil' => $typebadge === 'sauve' ? (is_int($c = prix_en_cents($v)) ? $c : 0) : (is_numeric($v) ? max(0, min($max ?? 1000000, (int)$v)) : 0),
         'bool' => $v === '1' ? 1 : 0,
         'prix' => ($c = prix_en_cents($v)) === false ? null : $c,
         'url' => ($v !== '' && preg_match('~^https://[^\s<>"]{3,290}$~', (string)$v)) ? (string)$v : null,
@@ -73,18 +80,21 @@ function valeur_liste(string $type, mixed $v, ?int $max = null): mixed
     };
 }
 
-function champ_liste(string $nom, string $type, mixed $val, string $libelle): string
+function champ_liste(string $nom, string $type, mixed $val, string $libelle, ?int $max = null, string $typebadge = ''): string
 {
     $v = (string)($val ?? '');
     return match ($type) {
+        'seuil' => $typebadge === 'sauve'
+            ? champ($nom, 'Seuil ($)', $v === '' ? '' : number_format((int)$v / 100, 2, ',', ''), 'text', ['inputmode' => 'decimal'])
+            : champ($nom, $libelle, $v, 'text', ['inputmode' => 'decimal']),
         'bool' => case_a_cocher($nom, $libelle, $v === '1'),
-        'int' => champ($nom, $libelle, $v, 'number', ['min' => '0']),
+        'int' => champ($nom, $libelle, $v, 'number', ['min' => '0'] + ($max !== null ? ['max' => (string)$max] : [])),
         'prix' => champ($nom, $libelle, $v === '' ? '' : number_format((int)$v / 100, 2, ',', ''), 'text', ['inputmode' => 'decimal']),
         'url' => champ($nom, $libelle, $v, 'url'),
         'contexte' => choix($nom, $libelle, CONTEXTES_PHRASES, $v),
         'typebadge' => choix($nom, $libelle, TYPES_BADGES, $v),
         'declencheur' => choix($nom, $libelle, ['' => 'Aucun'] + array_column(q('SELECT id, nom FROM declencheurs ORDER BY ordre, id')->fetchAll(), 'nom', 'id'), $v),
-        default => champ($nom, $libelle, $v),
+        default => champ($nom, $libelle, $v, 'text', $max !== null ? ['maxlength' => (string)$max] : []),
     };
 }
 
@@ -202,8 +212,17 @@ if ($post && preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LIS
         q('DELETE FROM ' . $table . ' WHERE id = ?', [$id]);
         flash('Supprimé.');
     } else {
+        // R40 : bornes vérifiées d'abord (fonction pure de calc.php), message clair et rien d'enregistré si une valeur dépasse
+        $typebadge = $table === 'badges' ? (string)valeur_liste('typebadge', $_POST['type'] ?? '') : '';
+        $err = [];
+        foreach ($cols as $c => $def) {
+            $t = $def[1] === 'seuil' ? ($typebadge === 'sauve' ? 'prix' : 'int') : $def[1];
+            $pb = probleme_borne($t, (string)($_POST[$c] ?? ''), $def[2] ?? null);
+            if ($pb !== null) $err[] = '« ' . ($def[1] === 'seuil' && $typebadge === 'sauve' ? 'Seuil ($)' : $def[0]) . ' » : ' . $pb;
+        }
+        if ($err) { flash('Pas enregistré. ' . implode(' ', $err)); redirect('/admin/liste/' . $table); }
         $vals = [];
-        foreach ($cols as $c => $def) $vals[$c] = valeur_liste($def[1], $_POST[$c] ?? ($def[1] === 'bool' ? '0' : ''), $def[2] ?? null);
+        foreach ($cols as $c => $def) $vals[$c] = valeur_liste($def[1], $_POST[$c] ?? ($def[1] === 'bool' ? '0' : ''), $def[2] ?? null, $typebadge);
         $requis = array_key_first($cols);
         if ($vals[$requis] === '' || $vals[$requis] === null) { flash('Remplis le premier champ.'); redirect('/admin/liste/' . $table); }
         if ($table === 'etapes_sante' && $vals['source_url'] === null) { flash('Une étape santé doit avoir sa source (adresse https).'); redirect('/admin/liste/' . $table); }
@@ -228,12 +247,12 @@ if (preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LISTES[$mm[1
     if ($table === 'etapes_sante') $h .= '<p class="petit">Chaque étape affiche sa source. N\'ajoute que des affirmations tirées d\'une source fiable (Santé Canada).</p>';
     foreach ($rows as $r) {
         $f = '<input type="hidden" name="id" value="' . (int)$r['id'] . '">';
-        foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $r[$c], $def[0]);
+        foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $r[$c], $def[0], $def[2] ?? null, (string)($r['type'] ?? ''));
         $h .= '<details class="element"><summary>' . e(mb_strimwidth((string)($r[array_key_first($cols)] ?? ''), 0, 70, '...')) . '</summary>'
             . form('/admin/liste/' . $table, $f . '<div class="rangee">' . bouton('Enregistrer', 'btn') . bouton('Supprimer', 'btn secondaire danger', 'action', 'supprimer') . '</div>') . '</details>';
     }
     $f = '';
-    foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $def[1] === 'bool' && $table !== 'fiches_info' ? '1' : '', $def[0]);
+    foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $def[1] === 'bool' && $table !== 'fiches_info' ? '1' : '', $def[0], $def[2] ?? null);
     $h .= '<h2>Ajouter</h2>' . form('/admin/liste/' . $table, $f . bouton('Ajouter', 'btn')) . '</section>';
     page($titre, $h, '/plus');
 }

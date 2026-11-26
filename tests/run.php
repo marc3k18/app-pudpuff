@@ -671,6 +671,17 @@ if (!$racine) {
     }
 }
 
+section('R40 : bornes des listes');
+egal('70 000 cigarettes dans un format : refusé', 'de 0 à 65 535 au plus.', probleme_borne('int', '70000', 65535));
+egal('65 535 : accepté', null, probleme_borne('int', '65535', 65535));
+egal('nombre négatif : refusé', 'un nombre entier, sans signe.', probleme_borne('int', '-3', 32767));
+egal('très long nombre : refusé sans débordement', 'de 0 à 32 767 au plus.', probleme_borne('int', '99999999999999999999999', 32767));
+egal('texte trop long : refusé', '60 caractères au plus.', probleme_borne('texte', str_repeat('é', 61), 60));
+egal('texte à la limite : accepté', null, probleme_borne('texte', str_repeat('é', 60), 60));
+egal('montant mal écrit : refusé', 'un montant comme 12,50.', probleme_borne('prix', '12,5,0', null));
+egal('« 100,00 » : accepté', null, probleme_borne('prix', '100,00', null));
+egal('vide : accepté (le champ requis est vérifié à part)', null, probleme_borne('int', '', 5));
+
 section('R37 : thème');
 $css = (string)file_get_contents(__DIR__ . '/../public/app.css');
 $vars = function (string $sel) use ($css): array {

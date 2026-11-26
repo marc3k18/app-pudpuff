@@ -414,3 +414,21 @@ egal('retour sur le groupe Sécurité', '/admin#g-securite', lieu($r));
 contient('le bloc avancé est ouvert au retour', '<details class="avances" open>', $h);
 [, , $h] = get('/admin');
 contient('puis refermé à la visite suivante', '<details class="avances"><summary>', $h);
+
+/* ---------- R40 : bornes et unités dans l'Administration ---------- */
+section('R40');
+$n = (int)val('SELECT COUNT(*) FROM formats_achat');
+[$code] = post('/admin/liste/formats_achat', ['nom' => 'Caisse géante', 'nb_cigs' => '70000', 'prix_cents' => '10,00', 'ordre' => '1', 'actif' => '1']);
+egal('70 000 cigarettes : pas d\'erreur 500 (redirection)', 302, $code);
+egal('rien d\'enregistré', $n, (int)val('SELECT COUNT(*) FROM formats_achat'));
+[, , $h] = get('/admin/liste/formats_achat');
+contient('message clair', '« Cigarettes » : de 0 à 65 535 au plus.', $h);
+post('/admin/liste/badges', ['type' => 'sauve', 'nom' => 'Cent piasses', 'description' => 'Essai', 'seuil' => '100,00', 'ordre' => '99', 'actif' => '1']);
+egal('un badge d\'économie à « 100,00 » s\'enregistre à 10 000 cents', 10000, (int)val("SELECT seuil FROM badges WHERE nom = 'Cent piasses'"));
+[, , $h] = get('/admin/liste/badges');
+contient('et s\'affiche en dollars', 'value="100,00"', $h);
+$idb = (int)val("SELECT id FROM badges WHERE nom = 'Cent piasses'");
+post('/admin/liste/badges', ['id' => (string)$idb, 'type' => 'serie', 'nom' => 'Cent piasses', 'description' => 'Essai', 'seuil' => '7', 'ordre' => '99', 'actif' => '1']);
+egal('un badge de série garde son seuil en jours', 7, (int)val('SELECT seuil FROM badges WHERE id = ?', [$idb]));
+
+sql('DELETE FROM badges WHERE id = ?', [$idb]);
