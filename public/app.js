@@ -1,0 +1,417 @@
+// Pu d'Puff! : interface du téléphone. Aucune librairie. Hors ligne : file d'attente IndexedDB (plan 11.4).
+'use strict';
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+const $ = (s, r = document) => r.querySelector(s);
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
+const postJson = async (url, data) => {
+  const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.erreur || 'Erreur ' + r.status); e.status = r.status; e.data = j; throw e; }
+  return j;
+};
+const plur = (n, un, plus) => n + ' ' + (Math.abs(n) >= 2 ? plus : un);
+const argent = (c) => (c < 0 ? 'moins ' : '') + (Math.abs(c) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' $';
+const arrondiDiv = (n, d) => (n < 0 ? -1 : 1) * Math.floor((2 * Math.abs(n) + d) / (2 * d));
+const hm = (ms) => { const d = new Date(ms); return d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); };
+const minHm = (m) => { m = ((m % 1440) + 1440) % 1440; return Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0'); };
+const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 60) return plur(m, 'minute', 'minutes'); const h = Math.floor(m / 60); return h + ' h ' + String(m % 60).padStart(2, '0'); };
+
+// ---------- Clés d'accès (copie adaptée de Tchin) ----------
+(() => {
+  const toBuf = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0)).buffer;
+  const toB64u = (b) => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const erreur = (e) => {
+    const box = $('#cle-erreur');
+    if (!box) return;
+    box.hidden = false;
+    box.textContent = e.name === 'NotAllowedError' ? 'Opération annulée ou expirée.' : (e.message || String(e));
+  };
+  const ok = !!(window.PublicKeyCredential && navigator.credentials);
+  const login = $('#cle-connexion');
+  if (login && ok) {
+    login.hidden = false;
+    if ($('#cle-ou')) $('#cle-ou').hidden = false;
+    login.addEventListener('click', async () => {
+      login.disabled = true;
+      try {
+        const o = await postJson('/cle/connexion/options');
+        o.challenge = toBuf(o.challenge);
+        const c = await navigator.credentials.get({ publicKey: o });
+        await postJson('/cle/connexion/verifier', {
+          id: c.id,
+          clientDataJSON: toB64u(c.response.clientDataJSON),
+          authenticatorData: toB64u(c.response.authenticatorData),
+          signature: toB64u(c.response.signature),
+          userHandle: c.response.userHandle ? toB64u(c.response.userHandle) : null,
+        });
+        location.href = '/';
+      } catch (e) { erreur(e); } finally { login.disabled = false; }
+    });
+  }
+  const ajout = $('#cle-ajout');
+  if (ajout) {
+    if (!ok) { ajout.disabled = true; ajout.textContent = 'Cet appareil ne prend pas en charge les clés d\'accès'; }
+    ajout.addEventListener('click', async () => {
+      ajout.disabled = true;
+      try {
+        const o = await postJson('/cle/ajout/options');
+        o.challenge = toBuf(o.challenge);
+        o.user.id = toBuf(o.user.id);
+        o.excludeCredentials = (o.excludeCredentials || []).map((x) => ({ ...x, id: toBuf(x.id) }));
+        const c = await navigator.credentials.create({ publicKey: o });
+        await postJson('/cle/ajout/verifier', { nom: $('#cle-nom')?.value || '', clientDataJSON: toB64u(c.response.clientDataJSON), attestationObject: toB64u(c.response.attestationObject) });
+        location.reload();
+      } catch (e) {
+        if (e.name === 'InvalidStateError') e = new Error('Cet appareil a déjà une clé d\'accès pour Pu d\'Puff!.');
+        erreur(e);
+      } finally { ajout.disabled = false; }
+    });
+  }
+})();
+
+// ---------- Notifications ----------
+(() => {
+  const box = $('#notif');
+  if (!box) return;
+  const st = $('#notif-etat'), on = $('#notif-activer'), essai = $('#notif-essai');
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) { st.textContent = 'Ce navigateur ne prend pas en charge les notifications. Installe l\'appli sur l\'écran d\'accueil.'; on.hidden = true; return; }
+  const cle = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const r = atob(s + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(r, (c) => c.charCodeAt(0)); };
+  const maj = async () => {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    st.textContent = sub ? 'Activées sur cet appareil.' : 'Pas activées sur cet appareil.';
+    on.textContent = sub ? 'Désactiver sur cet appareil' : 'Activer sur cet appareil';
+    on.classList.toggle('secondaire', !!sub);
+    essai.hidden = !sub;
+  };
+  on.addEventListener('click', async () => {
+    on.disabled = true;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (sub) { await postJson('/push/abonnement', { endpoint: sub.endpoint, off: true }); await sub.unsubscribe(); }
+      else {
+        if (await Notification.requestPermission() !== 'granted') { st.textContent = 'Permission refusée. Change-la dans les réglages du téléphone.'; return; }
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle(box.dataset.cle) });
+        const j = await postJson('/push/abonnement', sub.toJSON());
+        if (!j.ok) throw new Error();
+      }
+      await maj();
+    } catch (_) { st.textContent = 'Ça n\'a pas marché. Réessaie.'; } finally { on.disabled = false; }
+  });
+  essai.addEventListener('click', async () => {
+    essai.disabled = true;
+    try { const j = await postJson('/push/essai'); st.textContent = j.envoyees ? 'Notification envoyée.' : 'Aucun envoi réussi.'; }
+    catch (_) { st.textContent = 'Échec de l\'envoi.'; } finally { essai.disabled = false; }
+  });
+  maj().catch(() => {});
+})();
+
+// ---------- Achats : prix prérempli selon le format et la quantité ----------
+(() => {
+  const f = $('.form-achat');
+  if (!f) return;
+  const prix = $('#f-prix', f), qte = $('#f-quantite', f);
+  const maj = () => {
+    const r = $('input[name="format"]:checked', f);
+    if (!r || !r.dataset.prix) return;
+    const u = parseFloat(r.dataset.prix.replace(',', '.'));
+    const n = Math.max(1, parseInt(qte.value || '1', 10));
+    prix.value = (u * n).toFixed(2).replace('.', ',');
+  };
+  f.addEventListener('change', (e) => { if (e.target.name === 'format' || e.target === qte) maj(); });
+  qte.addEventListener('input', maj);
+})();
+
+// ---------- Écran du jour ----------
+(() => {
+  const racine = $('#jour');
+  if (!racine) return;
+
+  /* File d'attente IndexedDB : chaque événement garde son identifiant unique, le serveur ignore les renvois. */
+  const DB = new Promise((ok, ko) => {
+    const r = indexedDB.open('pudpuff', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('file', { keyPath: 'ordre', autoIncrement: true });
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+  const tx = async (mode, f) => { const db = await DB; return new Promise((ok, ko) => { const t = db.transaction('file', mode); const s = t.objectStore('file'); const r = f(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); }); };
+  const fileAjout = (ev) => tx('readwrite', (s) => s.add(ev));
+  const fileTout = async () => { const db = await DB; return new Promise((ok) => { const out = []; const c = db.transaction('file').objectStore('file').openCursor(); c.onsuccess = () => { const k = c.result; if (k) { out.push(k.value); k.continue(); } else ok(out); }; }); };
+  const fileRetirer = (ordres) => tx('readwrite', (s) => { ordres.forEach((o) => s.delete(o)); });
+
+  // État de la page; hors ligne, la page vient du cache : on prend le plus récent entre elle et le dernier état reçu
+  let base = JSON.parse(racine.dataset.etat);
+  try {
+    const ls = JSON.parse(localStorage.getItem('pudpuff-etat') || 'null');
+    if (ls && ls.serveur_ts > base.serveur_ts) base = ls; else localStorage.setItem('pudpuff-etat', racine.dataset.etat);
+  } catch (_) {}
+  let etat = base;
+  let dernierTap = 0;
+
+  /** Applique à l'état du serveur les événements encore dans la file (affichage immédiat, même hors ligne). */
+  const appliquer = (base, file) => {
+    const e = JSON.parse(JSON.stringify(base));
+    const connus = new Set(e.cigs.map((c) => c.uuid));
+    let delta = 0;
+    for (const ev of file) {
+      if (ev.type === 'cigarette' && !connus.has(ev.uuid)) {
+        connus.add(ev.uuid);
+        if (ev.ts >= e.debut_ts && ev.ts < e.fin_ts) e.cigs.push({ uuid: ev.uuid, ts: ev.ts });
+        delta++;
+      } else if (ev.type === 'annuler') {
+        const i = ev.cible ? e.cigs.findIndex((c) => c.uuid === ev.cible) : e.cigs.length - 1;
+        if (i >= 0) { e.cigs.splice(i, 1); delta--; }
+      }
+    }
+    e.cigs.sort((a, b) => a.ts - b.ts);
+    e.fumees = e.cigs.length;
+    if (e.cartouche) e.cartouche.reste -= delta;
+    return e;
+  };
+
+  const phraseDuJour = (ctx) => {
+    const l = (etat.phrases && etat.phrases[ctx]) || [];
+    if (!l.length) return '';
+    const graine = (etat.jour + ctx + etat.fumees).split('').reduce((a, c) => a + c.charCodeAt(0), 0);
+    return l[graine % l.length];
+  };
+
+  const rendre = (anime = false) => {
+    const e = etat;
+    const now = Date.now();
+    const nouveauJour = now >= e.fin_ts;
+    const fum = e.fumees, perm = e.permises;
+    $('#j-fumees').textContent = fum;
+    $('#j-permises').textContent = perm;
+    $('#j-date').textContent = nouveauJour ? 'Nouvelle journée : en attente du réseau' : e.jour_txt;
+    const cpt = $('.compteur');
+    cpt.classList.toggle('trop', fum > perm);
+    cpt.classList.toggle('pile', fum === perm && perm > 0);
+    $('#j-sous').textContent = perm === 0 && fum === 0 ? 'objectif à zéro aujourd\'hui' : (fum > perm ? plur(fum - perm, 'de plus que l\'objectif', 'de plus que l\'objectif') : plur(Math.max(0, perm - fum), 'encore permise', 'encore permises'));
+    // Rangée : blanches = encore permises, grises = fumées, rouges = dépassement
+    const r = $('#j-rangee');
+    let h = '';
+    const tot = Math.max(fum, perm);
+    if (tot === 0) h = '<span class="vide-permis">Rien de permis, rien de fumé.</span>';
+    for (let i = 0; i < tot; i++) {
+      const sym = i < Math.min(fum, perm) ? 'cig-fumee' : (i < perm ? 'cig-blanche' : 'cig-trop');
+      const neuf = anime && i === fum - 1 ? ' class="nouvelle"' : '';
+      h += '<svg viewBox="0 0 16 64"' + neuf + ' aria-hidden="true"><use href="#' + sym + '"/></svg>';
+    }
+    r.innerHTML = h;
+    r.setAttribute('aria-label', fum + ' fumées sur ' + perm + ' permises');
+    const minute = new Date().getHours() * 60 + new Date().getMinutes();
+    const ctx = fum > perm ? 'depassement' : (perm > 0 && fum === perm ? 'pile' : (fum === 0 && minute < 660 ? 'matin' : (minute >= 1200 ? 'soir' : 'sous')));
+    $('#j-phrase').textContent = phraseDuJour(ctx);
+    // Temps depuis la dernière
+    const der = e.cigs.length ? e.cigs[e.cigs.length - 1].ts : null;
+    const pd = $('#j-derniere span');
+    pd.innerHTML = der ? 'Dernière il y a <strong>' + duree(now - der) + '</strong> (' + hm(der) + ')' : 'Aucune cigarette notée aujourd\'hui.';
+    // Méthode D : compte à rebours. Horaire planifié : prochaine heure prévue.
+    const pr = $('#j-prochaine');
+    pr.hidden = true;
+    pr.classList.remove('permise');
+    if (e.d && e.d.intervalle) {
+      const proch = der === null ? e.lever_ts : Math.max(e.lever_ts, der + e.d.intervalle * 60000);
+      pr.hidden = false;
+      if (proch <= now) { pr.classList.add('permise'); $('span', pr).innerHTML = '<strong>C\'est permis.</strong> Intervalle du jour : ' + e.d.intervalle + ' min.'; }
+      else $('span', pr).innerHTML = 'Prochaine permise dans <strong>' + duree(proch - now) + '</strong> (' + hm(proch) + ')';
+    } else if (e.horaire) {
+      pr.hidden = false;
+      const prochaine = e.horaire[fum];
+      $('span', pr).innerHTML = prochaine === undefined ? 'Toutes les heures prévues sont passées.' : 'Prochaine heure prévue : <strong>' + minHm(prochaine) + '</strong>';
+    }
+    // Méthode F : ce qui reste permis par moment
+    const mo = $('#j-moments');
+    if (e.moments) {
+      mo.hidden = false;
+      mo.innerHTML = e.moments.map((m) => '<span class="' + (m.fumees >= m.permis ? 'fini' : '') + '">' + m.nom.replace(/[<>&]/g, '') + ' ' + Math.max(0, m.permis - m.fumees) + '/' + m.permis + '</span>').join('');
+    } else mo.hidden = true;
+    // Décompte de cartouche (plan 6.5)
+    const c = e.cartouche, cz = $('#j-cartouche');
+    if (c) {
+      const reste = c.reste;
+      let t = 'Cartouche achetée le ' + c.jour1_txt + ' : il t\'en reste <strong>' + Math.max(0, reste) + '</strong>' + (reste < 0 ? ' (' + plur(-reste, 'de plus', 'de plus') + ')' : '') + '. ';
+      if (c.jours > 0) {
+        const n = Math.floor(Math.max(0, reste) / c.jours);
+        t += 'Prochain achat prévu le ' + c.cible_txt + ', dans ' + plur(c.jours, 'jour', 'jours') + '. Pour te rendre : <strong>' + (e.methode === 'H' ? e.permises : n) + ' par jour</strong>.';
+      } else {
+        t += c.depasse > 0 ? 'Ta cartouche a dépassé la cible de ' + plur(c.depasse, 'jour', 'jours') + '. Bravo!' : 'C\'est le jour prévu du prochain achat.';
+      }
+      cz.innerHTML = '<p>' + t + '</p><meter min="0" max="' + c.budget + '" low="' + Math.round(c.budget * 0.15) + '" optimum="' + c.budget + '" value="' + Math.max(0, reste) + '"></meter>';
+    } else {
+      cz.innerHTML = '<p><a href="/achats">Note ta cartouche pour partir le décompte.</a></p>';
+    }
+    // Argent du jour
+    const a = e.argent;
+    const dep = a.nb > 0 ? arrondiDiv(fum * a.prix, a.nb) : 0;
+    const sauve = a.nb > 0 ? arrondiDiv((a.reference - perm) * a.prix, a.nb) : 0;
+    $('#j-argent').innerHTML = '<div><span>Dépensé aujourd\'hui</span><strong>' + argent(dep) + '</strong></div><div><span>Sauvé si tu restes à l\'objectif</span><strong>' + argent(sauve) + '</strong></div>';
+  };
+
+  const majHorsLigne = (horsLigne) => { const b = $('#hors-ligne'); if (b) b.hidden = !horsLigne; };
+
+  let envoiEnCours = false;
+  const envoyer = async () => {
+    if (envoiEnCours) return;
+    envoiEnCours = true;
+    try {
+      const file = await fileTout();
+      if (!file.length) { await rafraichir(); return; }
+      const j = await postJson('/api/evenements', { evenements: file });
+      await fileRetirer(file.map((x) => x.ordre));
+      const reste = await fileTout();
+      etat = appliquer(j.etat, reste);
+      try { localStorage.setItem('pudpuff-etat', JSON.stringify(j.etat)); } catch (_) {}
+      majHorsLigne(false);
+      $('#connexion-requise')?.remove();
+      rendre();
+    } catch (e) {
+      if (e.status === 401) {
+        // Session expirée : la file est gardée, on demande la connexion
+        if (!$('#connexion-requise')) racine.insertAdjacentHTML('afterbegin', '<p class="flash" id="connexion-requise">Ta connexion a expiré. <a href="/connexion">Reconnecte-toi</a> : tes saisies attendent sur le téléphone et partiront ensuite.</p>');
+      } else if (!e.status) majHorsLigne(true);
+    } finally { envoiEnCours = false; }
+  };
+  const rafraichir = async () => {
+    try {
+      const r = await fetch('/api/etat', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+      if (r.status === 401) return;
+      if (!r.ok) return;
+      const base = await r.json();
+      etat = appliquer(base, await fileTout());
+      try { localStorage.setItem('pudpuff-etat', JSON.stringify(base)); } catch (_) {}
+      majHorsLigne(false);
+      rendre();
+    } catch (_) { majHorsLigne(true); }
+  };
+
+  const ouvrir = (id) => { const d = $(id); if (d && !d.open) d.showModal(); return d; };
+  document.addEventListener('click', (ev) => { const f = ev.target.closest('[data-fermer]'); if (f) f.closest('dialog').close(); });
+
+  const noter = async (extra = {}) => {
+    const ev = { type: 'cigarette', uuid: uuid(), ts: Date.now(), ...extra };
+    await fileAjout(ev);
+    etat = appliquer(etat, [ev]);
+    dernierTap = Date.now();
+    rendre(true);
+    if (navigator.vibrate) navigator.vibrate(25);
+    envoyer();
+    if (etat.question) demanderDeclencheur(ev.uuid);
+  };
+
+  const demanderDeclencheur = (cigUuid) => {
+    const d = $('#d-declencheur');
+    const box = $('#d-declencheur-choix');
+    const m = etat.moments;
+    $('h2', d).textContent = m ? 'C\'était quel moment?' : 'C\'était quoi?';
+    const items = m ? m.map((x) => ({ k: 'moment_id', id: x.id, nom: x.nom, epuise: x.fumees >= x.permis })).concat([{ k: 'moment_id', id: null, nom: 'Autre' }]) : etat.declencheurs.map((x) => ({ k: 'declencheur_id', id: x.id, nom: x.nom }));
+    box.innerHTML = '';
+    for (const it of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = it.nom;
+      if (it.epuise) b.className = 'epuise';
+      b.addEventListener('click', async () => {
+        d.close();
+        await fileAjout({ type: 'preciser', uuid: cigUuid, ts: Date.now(), [it.k]: it.id });
+        envoyer();
+      });
+      box.appendChild(b);
+    }
+    ouvrir('#d-declencheur');
+  };
+
+  $('#b-fume').addEventListener('click', () => {
+    if (Date.now() - dernierTap < etat.double_tap_s * 1000) { ouvrir('#d-double'); return; }
+    noter();
+  });
+  $('#d-double-oui').addEventListener('click', () => { $('#d-double').close(); noter(); });
+
+  $('#b-annuler').addEventListener('click', async () => {
+    const der = etat.cigs[etat.cigs.length - 1];
+    if (!der) return;
+    const ev = { type: 'annuler', uuid: uuid(), ts: Date.now(), cible: der.uuid };
+    await fileAjout(ev);
+    etat = appliquer(etat, [ev]);
+    rendre();
+    envoyer();
+  });
+
+  $('#b-resiste').addEventListener('click', async () => {
+    await fileAjout({ type: 'envie', uuid: uuid(), ts: Date.now(), origine: 'bouton', resultat: 'resistee' });
+    $('#j-phrase').textContent = phraseDuJour('envie') || 'Envie battue!';
+    envoyer();
+  });
+
+  // Minuteur d'envie : crée l'envie au lancement, le résultat est mis à jour à la fin (plan 5.3)
+  let minuteur = null;
+  $('#b-envie').addEventListener('click', async () => {
+    const id = uuid();
+    await fileAjout({ type: 'envie', uuid: id, ts: Date.now(), origine: 'minuteur', resultat: 'en_cours' });
+    envoyer();
+    const fin = Date.now() + etat.minuteur_min * 60000;
+    const trucs = etat.trucs.length ? etat.trucs : ['Respire lentement.'];
+    let i = 0;
+    $('#d-envie-fin').hidden = true;
+    $('#d-envie-abandon').hidden = false;
+    $('#d-envie-truc').textContent = trucs[0];
+    const d = ouvrir('#d-envie');
+    d.dataset.envie = id;
+    clearInterval(minuteur);
+    const tic = () => {
+      const r = Math.max(0, fin - Date.now());
+      $('#d-envie-temps').textContent = Math.floor(r / 60000) + ':' + String(Math.floor(r / 1000) % 60).padStart(2, '0');
+      if (Math.floor((fin - r) / 20000) !== i) { i = Math.floor((fin - r) / 20000); $('#d-envie-truc').textContent = trucs[i % trucs.length]; }
+      if (r === 0) { clearInterval(minuteur); $('#d-envie-fin').hidden = false; $('#d-envie-abandon').hidden = true; if (navigator.vibrate) navigator.vibrate([80, 60, 80]); }
+    };
+    tic();
+    minuteur = setInterval(tic, 500);
+  });
+  const finirEnvie = async (resultat) => {
+    clearInterval(minuteur);
+    const d = $('#d-envie');
+    await fileAjout({ type: 'envie_fin', uuid: d.dataset.envie, ts: Date.now(), resultat });
+    d.close();
+    if (resultat === 'resistee') $('#j-phrase').textContent = phraseDuJour('envie') || 'Envie battue!';
+    envoyer();
+  };
+  $('#d-envie-oui').addEventListener('click', () => finirEnvie('resistee'));
+  $('#d-envie-non').addEventListener('click', () => finirEnvie('pas_resistee'));
+  $('#d-envie-abandon').addEventListener('click', () => finirEnvie('abandonnee'));
+  $('#d-envie').addEventListener('cancel', (ev) => { ev.preventDefault(); finirEnvie('abandonnee'); });
+
+  // « J'en ai fumé une plus tôt » : une heure dans la journée logique en cours seulement
+  $('#b-plus-tot').addEventListener('click', () => {
+    $('#d-plus-tot-err').hidden = true;
+    const n = new Date();
+    $('#d-plus-tot-heure').value = String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+    ouvrir('#d-plus-tot');
+  });
+  $('#d-plus-tot-ok').addEventListener('click', () => {
+    const v = $('#d-plus-tot-heure').value.split(':');
+    if (v.length !== 2) return;
+    const now = Date.now();
+    let choisi = null;
+    for (const decal of [0, -1]) {
+      const d = new Date(now);
+      d.setDate(d.getDate() + decal);
+      d.setHours(parseInt(v[0], 10), parseInt(v[1], 10), 0, 0);
+      if (d.getTime() >= etat.debut_ts && d.getTime() <= now) { choisi = d.getTime(); break; }
+    }
+    if (choisi === null) { const e = $('#d-plus-tot-err'); e.textContent = 'Cette heure n\'est pas dans la journée en cours (ou elle est dans le futur).'; e.hidden = false; return; }
+    $('#d-plus-tot').close();
+    noter({ ts: choisi, plus_tot: true });
+  });
+
+  rendre();
+  fileTout().then((f) => { etat = appliquer(base, f); rendre(); envoyer(); }).catch(() => envoyer());
+  setInterval(() => rendre(), 30000);
+  setInterval(envoyer, 60000);
+  window.addEventListener('online', envoyer);
+  window.addEventListener('offline', () => majHorsLigne(true));
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { rendre(); envoyer(); } });
+})();

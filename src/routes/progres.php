@@ -1,0 +1,133 @@
+<?php
+declare(strict_types=1);
+// Progrès (plan 6.4 et 8) : argent, graphiques, séries, badges, cartouches, étapes santé.
+
+/** Vrai si un palier final à 0 est choisi (méthode en vigueur ou prévue, ou réglage). */
+function palier_zero_choisi(): bool
+{
+    if (reglage('palier_final') === '0') return true;
+    foreach ([activation_pour(aujourdhui()), activation_prevue()] as $a) {
+        if ($a && palier_methode((string)$a['methode'], (array)$a['params']) === 0) return true;
+    }
+    return false;
+}
+
+if ($chemin === '/progres') {
+    $jours = jours_termines();
+    $fen = max(1, reglage_int('fenetre_moyenne'));
+    $nbC = reglage_int('nb_cartouche');
+    $totSauve = array_sum(array_column($jours, 'sauve'));
+    $evitees = array_sum(array_map(fn($j) => $j['reference'] - $j['fumees'], $jours));
+    $moy = moyenne_fenetre(array_column($jours, 'fumees'), $fen);
+    $duree = duree_cartouche($nbC, $moy);
+    $proj = projection(array_column($jours, 'sauve'), $fen);
+    $auj = ligne_plan(aujourdhui());
+    $cible = cible_duree_cartouche($nbC, (int)($auj['permises'] ?? 0));
+
+    $h = '<section class="bloc tete-progres"><h1>Tes progrès</h1>';
+    if ($jours === []) $h .= '<p class="vide">Les chiffres apparaissent après ta première journée terminée.</p>';
+    $h .= '<dl class="chiffres-cles">'
+        . '<div><dt>Sauvé depuis le début</dt><dd class="' . ($totSauve < 0 ? 'neg' : '') . '">' . e(argent($totSauve)) . '</dd></div>'
+        . '<div><dt>Cigarettes évitées</dt><dd>' . e((string)$evitees) . '</dd></div>'
+        . '<div><dt>Série en cours</dt><dd>' . e(pluriel(serie($jours), 'jour', 'jours')) . '</dd></div>'
+        . '<div><dt>Meilleure série</dt><dd>' . e(pluriel(meilleure_serie($jours), 'jour', 'jours')) . '</dd></div>'
+        . '</dl></section>';
+
+    $h .= '<section class="bloc"><h2>Ta cartouche</h2><p>Au rythme des ' . e(pluriel(min($fen, max(1, count($jours))), 'derniers jours', 'derniers jours')) . ', ta cartouche dure '
+        . ($duree === null ? '<strong>une durée indéfinie</strong>' : '<strong>' . e(number_format($duree, 1, ',', ' ')) . ' jours</strong>')
+        . '. Ton objectif d\'aujourd\'hui la fait durer ' . ($cible === null ? 'indéfiniment' : e(number_format($cible, 1, ',', ' ')) . ' jours') . '.</p>';
+    if ($proj) {
+        $h .= '<p>Projection à ce rythme : ' . e(argent($proj['mois'])) . ' par mois, ' . e(argent($proj['annee'])) . ' par année.</p>';
+    }
+    $h .= '</section>';
+
+    $obj = q('SELECT nom, montant_cents FROM objectif_epargne WHERE id = 1 AND actif = 1')->fetch();
+    if ($obj && (int)$obj['montant_cents'] > 0) {
+        $m = (int)$obj['montant_cents'];
+        $h .= '<section class="bloc"><h2>' . e($obj['nom']) . '</h2><progress max="' . $m . '" value="' . max(0, min($m, $totSauve)) . '"></progress>'
+            . '<p>' . e(argent(max(0, $totSauve))) . ' sur ' . e(argent($m)) . '</p></section>';
+    }
+
+    $g = max(7, reglage_int('fenetre_graphique'));
+    $derniers = array_slice($jours, -$g);
+    $h .= '<section class="bloc"><h2>Les ' . count($derniers) . ' derniers jours</h2>'
+        . barres(array_column($derniers, 'fumees'), array_column($derniers, 'permises'), 'Fumées et objectif par jour', array_map(fn($j) => date_fr($j['jour']), $derniers))
+        . '<p class="legende"><span class="l-b">fumées</span><span class="l-lim">objectif</span><span class="l-trop">au-dessus</span></p></section>';
+
+    $depuis = $derniers ? $derniers[0]['jour'] : aujourdhui();
+    $heures = array_fill(0, 24, 0);
+    foreach (q('SELECT ts FROM cigarettes WHERE supprimee = 0 AND jour >= ?', [$depuis])->fetchAll() as $c) {
+        $heures[intdiv(minutes_locales(ts_utc((string)$c['ts'])), 60)]++;
+    }
+    $h .= '<section class="bloc"><h2>Les heures où tu fumes le plus</h2>' . barres($heures, null, 'Cigarettes par heure', array_map(fn($i) => $i . ' h', range(0, 23))) . '</section>';
+
+    $dec = q('SELECT COALESCE(d.nom, \'Pas précisé\') AS nom, COUNT(*) AS n FROM cigarettes c LEFT JOIN declencheurs d ON d.id = c.declencheur_id WHERE c.supprimee = 0 AND c.jour >= ? GROUP BY nom ORDER BY n DESC', [$depuis])->fetchAll();
+    $tot = max(1, array_sum(array_column($dec, 'n')));
+    $h .= '<section class="bloc"><h2>Déclencheurs</h2>';
+    if (!$dec) $h .= '<p class="vide">Rien de noté encore.</p>';
+    else {
+        $h .= '<ul class="repartition">';
+        foreach ($dec as $d) $h .= '<li><span>' . e($d['nom']) . '</span><progress max="' . $tot . '" value="' . (int)$d['n'] . '"></progress><span>' . (int)$d['n'] . '</span></li>';
+        $h .= '</ul>';
+    }
+    $h .= '</section>';
+
+    $env = q("SELECT jour, SUM(resultat = 'resistee') AS ok, SUM(resultat = 'pas_resistee') AS non FROM envies WHERE jour >= ? GROUP BY jour ORDER BY jour DESC LIMIT 14", [$depuis])->fetchAll();
+    $h .= '<section class="bloc"><h2>Envies</h2>';
+    if (!$env) $h .= '<p class="vide">Aucune envie notée. Les boutons « J\'ai une envie » et « J\'ai résisté » les ajoutent ici.</p>';
+    else {
+        $h .= '<table class="tableau"><thead><tr><th>Jour</th><th>Résistées</th><th>Pas résistées</th></tr></thead><tbody>';
+        foreach ($env as $x) $h .= '<tr><td>' . e(date_fr((string)$x['jour'])) . '</td><td>' . (int)$x['ok'] . '</td><td>' . (int)$x['non'] . '</td></tr>';
+        $h .= '</tbody></table>';
+    }
+    $h .= '</section>';
+
+    $zeroOk = array_filter($jours, fn($j) => $j['fumees'] === 0 && $j['zero_confirme']);
+    $zeroNon = array_filter($jours, fn($j) => $j['fumees'] === 0 && !$j['zero_confirme']);
+    $h .= '<section class="bloc"><h2>Journées à zéro</h2><p>' . e(pluriel(count($zeroOk), 'journée confirmée', 'journées confirmées')) . ', ' . e(pluriel(count($zeroNon), 'journée sans saisie', 'journées sans saisie')) . '.</p>';
+    if ($zeroNon) {
+        $h .= '<p class="petit">Une journée sans saisie compte comme zéro. Si c\'est un oubli, corrige-la :</p><ul class="liste-simple">';
+        foreach (array_slice(array_reverse($zeroNon), 0, 10) as $j) $h .= '<li>' . e(date_fr($j['jour'], true)) . ' <a href="/plus/corriger?jour=' . e($j['jour']) . '">Corriger</a> <a href="/?bilan=' . e($j['jour']) . '">Confirmer zéro</a></li>';
+        $h .= '</ul>';
+    }
+    $h .= '</section>';
+
+    $per = q('SELECT jour1, duree, ferme_le, budget FROM periodes_cartouche ORDER BY jour1 DESC, id DESC LIMIT 12')->fetchAll();
+    $h .= '<section class="bloc"><h2>Tes cartouches</h2>';
+    if (!$per) $h .= '<p class="vide">Note ta prochaine cartouche dans « Achats » pour suivre sa durée.</p>';
+    else {
+        $h .= '<table class="tableau"><thead><tr><th>Achetée le</th><th>Durée réelle</th><th>Cible</th></tr></thead><tbody>';
+        foreach ($per as $p) {
+            $reel = $p['ferme_le'] ? pluriel(jours_entre((string)$p['jour1'], (string)$p['ferme_le']), 'jour', 'jours') : 'en cours (' . pluriel(jours_entre((string)$p['jour1'], aujourdhui()) + 1, 'jour', 'jours') . ')';
+            $h .= '<tr><td>' . e(date_fr((string)$p['jour1'])) . '</td><td>' . e($reel) . '</td><td>' . e(pluriel((int)$p['duree'], 'jour', 'jours')) . '</td></tr>';
+        }
+        $h .= '</tbody></table>';
+    }
+    $h .= '</section>';
+
+    $b = q('SELECT b.id, b.nom, b.description, o.jour FROM badges b LEFT JOIN badges_obtenus o ON o.badge_id = b.id WHERE b.actif = 1 OR o.badge_id IS NOT NULL ORDER BY b.ordre, b.id')->fetchAll();
+    $h .= '<section class="bloc"><h2>Étapes</h2><ul class="badges">';
+    foreach ($b as $x) {
+        $h .= '<li class="' . ($x['jour'] ? 'obtenu' : '') . '"><strong>' . e($x['nom']) . '</strong><span>' . e($x['description']) . '</span>'
+            . ($x['jour'] ? '<em>Obtenu le ' . e(date_fr((string)$x['jour'])) . '</em>' : '') . '</li>';
+    }
+    $h .= '</ul></section>';
+
+    if (palier_zero_choisi()) {
+        $et = q('SELECT delai_minutes, delai_texte, texte, source_url FROM etapes_sante ORDER BY delai_minutes, ordre')->fetchAll();
+        $der = q('SELECT MAX(ts) FROM cigarettes WHERE supprimee = 0')->fetchColumn();
+        $depuisMin = $der ? intdiv(maintenant() - ts_utc((string)$der), 60) : 0;
+        $h .= '<section class="bloc"><h2>Le jour où tu arrêtes</h2>';
+        if (!$et) $h .= '<p class="vide">Les étapes santé ne sont pas encore remplies. Elles s\'ajoutent dans l\'Administration, avec leur source.</p>';
+        else {
+            $h .= '<ul class="etapes">';
+            foreach ($et as $x) {
+                $h .= '<li class="' . ($der && $depuisMin >= (int)$x['delai_minutes'] ? 'atteinte' : '') . '"><strong>' . e($x['delai_texte']) . '</strong> ' . e($x['texte'])
+                    . ' <a class="source" href="' . e($x['source_url']) . '" rel="noopener noreferrer" target="_blank">Source</a></li>';
+            }
+            $h .= '</ul>';
+        }
+        $h .= '</section>';
+    }
+    page('Progrès', $h, '/progres');
+}

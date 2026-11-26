@@ -1,0 +1,9 @@
+/var/log/pudpuff-cron.log /var/log/pudpuff-sessions.log {
+    weekly
+    rotate 8
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 640 pudpuff pudpuff
+}

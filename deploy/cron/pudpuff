@@ -1,0 +1,2 @@
+# Cron de Pu d'Puff! : ligne du jour, rattrapage et notifications (voir /var/www/pudpuff/bin/cron.php)
+* * * * * pudpuff /usr/bin/php /var/www/pudpuff/bin/cron.php >> /var/log/pudpuff-cron.log 2>&1

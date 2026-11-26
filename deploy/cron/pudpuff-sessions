@@ -1,0 +1,2 @@
+# Ménage des sessions anonymes de Pu d'Puff!
+37 4 * * * root /usr/local/sbin/pudpuff-sessions-menage >> /var/log/pudpuff-sessions.log 2>&1
