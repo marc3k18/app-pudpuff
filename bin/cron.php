@@ -19,6 +19,9 @@ const FENETRE_MIN = 10;
 
 function journal(string $m): void { printf("%s %s\n", gmdate('Y-m-d H:i:s'), $m); }
 
+// R46 : une fois l'heure, les exports de plus de 90 jours sont effacés (même avant le jour 1)
+if ((int)gmdate('i') === 17 && !$essai) { $np = purger_exports(); if ($np) journal("exports purgés : $np"); }
+
 if (date_depart() === '') exit(0);
 assurer_plan();
 

@@ -879,6 +879,28 @@ function horaire_du_jour(string $jour, int $permises): array
 /* ===================== Remise à zéro et export (plan 10) ===================== */
 
 /* Remise à zéro : données effacées. Les réglages, les phrases, la méthode choisie et le compte restent. */
+/** R46 : les exports gardés avant une remise à zéro sont effacés après ce nombre de jours. */
+const JOURS_EXPORTS = 90;
+
+/** R46 : purge des exports de plus de 90 jours dans storage/exports. Retourne le nombre de fichiers effacés. */
+function purger_exports(): int
+{
+    $dir = STORAGE . '/exports';
+    if (!is_dir($dir)) return 0;
+    $m = [];
+    foreach (glob($dir . '/*.zip') ?: [] as $f) $m[basename($f)] = (int)filemtime($f);
+    $n = 0;
+    foreach (fichiers_a_purger($m, time(), JOURS_EXPORTS) as $nom) if (@unlink($dir . '/' . $nom)) $n++;
+    return $n;
+}
+
+/** R46 : après un nouveau logo, une seule source gardée (la nouvelle), lisible par l'appli seulement. */
+function garder_une_source_logo(string $garder): void
+{
+    @chmod($garder, 0640);
+    foreach (glob(STORAGE . '/logo-source*') ?: [] as $f) if ($f !== $garder) @unlink($f);
+}
+
 const TABLES_DONNEES = ['cigarettes', 'envies', 'achats', 'ajustements_stock', 'periodes_cartouche', 'plan_jours', 'badges_obtenus', 'notifications_envois', 'ecarts', 'pauses', 'horaire_jour'];
 
 /**

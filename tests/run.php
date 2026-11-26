@@ -671,6 +671,11 @@ if (!$racine) {
     }
 }
 
+section('R46 : purge des exports');
+$now46 = 1_800_000_000;
+egal('seuls les fichiers de plus de 90 jours sont purgés', ['vieux.zip'], fichiers_a_purger(['vieux.zip' => $now46 - 91 * 86400, 'recent.zip' => $now46 - 89 * 86400], $now46, 90));
+egal('rien à purger', [], fichiers_a_purger([], $now46, 90));
+
 section('R45 : frein global');
 egal('20 échecs, seuil 20 : pas de frein', 0, attente_globale(20, 1000, 20, 1010));
 egal('21 échecs : 60 secondes après le dernier', 50, attente_globale(21, 1000, 20, 1010));

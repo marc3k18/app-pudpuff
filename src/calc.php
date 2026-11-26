@@ -800,6 +800,19 @@ function prix_en_cents(mixed $s): int|false|null
 }
 
 /**
+ * R46 : fichiers à purger. $mtimes : [nom => date de modification]. Garde ceux de moins de $jours jours.
+ * @return list<string>
+ */
+function fichiers_a_purger(array $mtimes, int $maintenant, int $jours): array
+{
+    $limite = $maintenant - $jours * 86400;
+    $out = [];
+    foreach ($mtimes as $nom => $t) if ((int)$t < $limite) $out[] = (string)$nom;
+    sort($out);
+    return $out;
+}
+
+/**
  * R45 : frein global de la connexion par mot de passe. $echecs : échecs des 15 dernières minutes, toutes adresses;
  * $dernier : horodatage du dernier échec. Au-delà du seuil, 60 secondes d'attente après le dernier échec.
  * Retourne les secondes à attendre (0 : on peut essayer).

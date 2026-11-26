@@ -289,7 +289,7 @@ if ($post && $chemin === '/admin/logo') {
     else {
         $dest = STORAGE . '/logo-source-' . time() . '.img';
         if (!move_uploaded_file((string)$f['tmp_name'], $dest)) flash('Enregistrement impossible.');
-        else { icones_generer($dest); flash('Logo et icônes remplacés.'); }
+        else { icones_generer($dest); garder_une_source_logo($dest); flash('Logo et icônes remplacés.'); }
     }
     retour_admin('g-logo');
 }
@@ -338,6 +338,9 @@ if ($post && $chemin === '/admin/remise-a-zero') {
         fclose($fh);
     }
     $zip->close();
+    // R46 : l'export reste lisible par l'appli seulement, et les vieux exports sont purgés
+    foreach (glob($dir . '/avant-remise-a-zero-*.zip') ?: [] as $fz) @chmod($fz, 0640);
+    purger_exports();
     remise_a_zero();
     flash('Données effacées. Un export a été gardé dans storage/exports. Choisis ton nouveau jour 1.');
     redirect('/premiere');
