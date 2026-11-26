@@ -145,3 +145,11 @@ contient('fenêtre invalide : 30 jours', 'Fumées et objectif par jour', $h);
 /* ---------- R07 : rien avant 14 jours terminés ---------- */
 section('R07');
 absent('moins de 14 jours terminés : pas de « bons coups »', 'Tes bons coups', get('/progres')[2]);
+
+/* ---------- R13 : corriger ---------- */
+section('R13');
+$cid = (int)val("SELECT id FROM cigarettes WHERE jour = '2026-12-09' AND supprimee = 0 ORDER BY id LIMIT 1");
+if (!$cid) { fumer(t('2026-12-09 08:30')); $cid = (int)val("SELECT id FROM cigarettes WHERE jour = '2026-12-09' AND supprimee = 0 ORDER BY id LIMIT 1"); }
+post('/plus/corriger', ['jour' => '2026-12-09', 'id' => $cid, 'action' => 'heure', 'heure' => '23:30']);
+contient('heure future : message', 'Cette heure est dans le futur', get('/plus/corriger?jour=2026-12-09')[2]);
+contient('liste de choix du déclencheur par cigarette', 'name="declencheur_id"', get('/plus/corriger?jour=2026-12-09')[2]);

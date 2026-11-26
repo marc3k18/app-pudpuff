@@ -151,7 +151,12 @@ if ($post && $chemin === '/plus/corriger') {
         flash('Cigarette retirée.');
     } elseif ($act === 'heure') {
         $m = hm_en_minutes((string)($_POST['heure'] ?? ''));
-        if ($m !== null) { corriger_heure((int)($_POST['id'] ?? 0), $m); flash('Heure corrigée.'); }
+        if ($m === null) flash('Heure invalide.');
+        elseif (corriger_heure((int)($_POST['id'] ?? 0), $m)) flash('Heure corrigée.');
+        else flash('Cette heure est dans le futur.');
+    } elseif ($act === 'declencheur') {
+        $d = (string)($_POST['declencheur_id'] ?? '');
+        flash(corriger_declencheur((int)($_POST['id'] ?? 0), ctype_digit($d) && (int)$d > 0 ? (int)$d : null) ? 'Déclencheur changé.' : 'Rien de changé.');
     }
     redirect('/plus/corriger?jour=' . $jour);
 }
@@ -160,7 +165,9 @@ if ($chemin === '/plus/corriger') {
     $jour = (string)($_GET['jour'] ?? jour_ajoute(aujourdhui(), -1));
     if (!date_valide($jour) || $jour < date_depart() || $jour > aujourdhui()) $jour = max(date_depart(), jour_ajoute(aujourdhui(), -1));
     $l = ligne_plan($jour);
-    $cigs = q('SELECT id, ts FROM cigarettes WHERE jour = ? AND supprimee = 0 ORDER BY ts, id', [$jour])->fetchAll();
+    $cigs = q('SELECT id, ts, declencheur_id FROM cigarettes WHERE jour = ? AND supprimee = 0 ORDER BY ts, id', [$jour])->fetchAll();
+    // Déclencheurs actifs, plus ceux déjà utilisés ce jour-là même s'ils sont désactivés depuis
+    $decs = ['' => 'Pas précisé'] + array_column(q('SELECT id, nom FROM declencheurs WHERE actif = 1 OR id IN (SELECT declencheur_id FROM cigarettes WHERE jour = ? AND declencheur_id IS NOT NULL) ORDER BY ordre, id', [$jour])->fetchAll(), 'nom', 'id');
     $h = '<section class="bloc"><h1>Corriger une journée</h1>'
         . '<form method="get" action="/plus/corriger" class="form rangee">' . champ('jour', 'Jour', $jour, 'date', ['min' => date_depart(), 'max' => aujourdhui()]) . bouton('Afficher', 'btn secondaire') . '</form>'
         . '<p class="gros">' . e(date_fr($jour, true)) . ' : ' . count($cigs) . ' / ' . (int)($l['permises'] ?? 0) . '</p>'
@@ -173,6 +180,8 @@ if ($chemin === '/plus/corriger') {
         $mi = minutes_locales(ts_utc((string)$c['ts']));
         $h .= '<li><span>' . e($hm) . '</span>'
             . form('/plus/corriger', '<input type="hidden" name="jour" value="' . e($jour) . '"><input type="hidden" name="id" value="' . (int)$c['id'] . '"><input type="hidden" name="action" value="heure"><input type="time" name="heure" aria-label="Nouvelle heure" value="' . sprintf('%02d:%02d', intdiv($mi, 60), $mi % 60) . '">' . bouton('Changer', 'lien'), 'form-ligne')
+            . form('/plus/corriger', '<input type="hidden" name="jour" value="' . e($jour) . '"><input type="hidden" name="id" value="' . (int)$c['id'] . '"><input type="hidden" name="action" value="declencheur">'
+                . choix('declencheur_id', 'Déclencheur', $decs, (string)($c['declencheur_id'] ?? ''), '-' . (int)$c['id']) . bouton('Changer', 'lien'), 'form-ligne')
             . form('/plus/corriger', '<input type="hidden" name="jour" value="' . e($jour) . '"><input type="hidden" name="id" value="' . (int)$c['id'] . '"><input type="hidden" name="action" value="retirer">' . bouton('Retirer', 'lien danger'), 'form-ligne')
             . '</li>';
     }

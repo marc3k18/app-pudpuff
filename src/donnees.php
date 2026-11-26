@@ -589,7 +589,19 @@ function corriger_heure(int $id, int $minute): bool
     if (!$c) return false;
     $f = fuseau_du_jour((string)$c['jour'], fuseaux_hist());
     $m = $minute < (int)$f['coupure'] ? $minute + 1440 : $minute;
-    q('UPDATE cigarettes SET ts = ? WHERE id = ?', [dt_utc(instant_local((string)$c['jour'], $m, (string)$f['tz'])), $id]);
+    $ts = instant_local((string)$c['jour'], $m, (string)$f['tz']);
+    // R13 : une heure plus tard que maintenant est refusée (journée en cours)
+    if ($ts > maintenant()) return false;
+    q('UPDATE cigarettes SET ts = ? WHERE id = ?', [dt_utc($ts), $id]);
+    return true;
+}
+
+/** R13 : change le déclencheur d'une cigarette (null : pas précisé). Faux si la cigarette ou le déclencheur n'existe pas. */
+function corriger_declencheur(int $id, ?int $declencheur): bool
+{
+    if (!q('SELECT 1 FROM cigarettes WHERE id = ? AND supprimee = 0', [$id])->fetchColumn()) return false;
+    if ($declencheur !== null && !q('SELECT 1 FROM declencheurs WHERE id = ?', [$declencheur])->fetchColumn()) return false;
+    q('UPDATE cigarettes SET declencheur_id = ? WHERE id = ?', [$declencheur, $id]);
     return true;
 }
 

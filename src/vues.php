@@ -107,9 +107,10 @@ function case_a_cocher(string $nom, string $libelle, bool $coche): string
     return '<label class="case" for="' . e($id) . '"><input type="hidden" name="' . e($nom) . '" value="0"><input id="' . e($id) . '" type="checkbox" name="' . e($nom) . '" value="1"' . ($coche ? ' checked' : '') . '><span>' . e($libelle) . '</span></label>';
 }
 
-function choix(string $nom, string $libelle, array $options, string $valeur): string
+function choix(string $nom, string $libelle, array $options, string $valeur, string $suffixe = ''): string
 {
-    $id = 'f-' . preg_replace('~[^a-z0-9_-]~', '-', $nom);
+    // $suffixe : rend l'identifiant unique quand le même champ revient plusieurs fois dans une page
+    $id = 'f-' . preg_replace('~[^a-z0-9_-]~', '-', $nom . $suffixe);
     $o = '';
     foreach ($options as $k => $t) $o .= '<option value="' . e($k) . '"' . ((string)$k === $valeur ? ' selected' : '') . '>' . e($t) . '</option>';
     return '<label class="champ" for="' . e($id) . '"><span>' . e($libelle) . '</span><select id="' . e($id) . '" name="' . e($nom) . '">' . $o . '</select></label>';

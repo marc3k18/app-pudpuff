@@ -530,6 +530,21 @@ if (!$racine) {
         egal('semaines passées : la plus récente d\'abord, sans la semaine en cours', '2026-12-14', $sp[0]['debut']);
         egal('semaines passées : la semaine du 2 nov. a 7 jours et sa somme', [7, 76], [end($sp)['jours'], end($sp)['fumees']]);
 
+        section('R13 corriger');
+        $refaire();
+        $a('2026-12-03 09:00');
+        demarrer_suivi('2026-12-01');
+        assurer_plan();
+        $fumer('2026-12-03 08:00', 1);
+        $cid = (int)q('SELECT id FROM cigarettes LIMIT 1')->fetchColumn();
+        egal('heure dans le futur refusée', false, corriger_heure($cid, 15 * 60));
+        egal('heure dans le futur : aucune écriture', t('2026-12-03 08:00'), ts_utc((string)q('SELECT ts FROM cigarettes WHERE id = ?', [$cid])->fetchColumn()));
+        egal('heure passée acceptée', true, corriger_heure($cid, 7 * 60));
+        $dcafe = (int)q("SELECT id FROM declencheurs WHERE nom = 'Café'")->fetchColumn();
+        egal('déclencheur changé', [true, $dcafe], [corriger_declencheur($cid, $dcafe), (int)q('SELECT declencheur_id FROM cigarettes WHERE id = ?', [$cid])->fetchColumn()]);
+        egal('déclencheur inconnu refusé', false, corriger_declencheur($cid, 99999));
+        egal('remis à « Pas précisé »', [true, null], [corriger_declencheur($cid, null), q('SELECT declencheur_id FROM cigarettes WHERE id = ?', [$cid])->fetchColumn()]);
+
         /* ---------- fin des scénarios 1.1 ---------- */
         $GLOBALS['PUDPUFF_PDO'] = null;
         unset($GLOBALS['PUDPUFF_NOW']);
