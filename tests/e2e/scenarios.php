@@ -380,3 +380,15 @@ contient('le choix du thème est dans l\'Administration', '<option value="sombre
 post('/admin/reglages', ['groupe' => 'Affichage', 'theme' => 'rose']);
 egal('une valeur inconnue est refusée', 'sombre', val("SELECT valeur FROM reglages WHERE cle = 'theme'"));
 post('/admin/reglages', ['groupe' => 'Affichage', 'theme' => 'auto']);
+
+/* ---------- R38 : raccourci et repli hors ligne ---------- */
+section('R38');
+[, , $m] = get('/manifest.webmanifest');
+$man = json_decode($m, true);
+egal('raccourci « J\'en ai fumé une » vers /?noter=1', '/?noter=1', $man['shortcuts'][0]['url'] ?? null);
+$avant = (int)val('SELECT COUNT(*) FROM cigarettes');
+[$code] = get('/?noter=1');
+egal('le raccourci ouvre l\'accueil', 200, $code);
+egal('ouvrir le raccourci ne note rien', $avant, (int)val('SELECT COUNT(*) FROM cigarettes'));
+$sw = (string)file_get_contents(__DIR__ . '/../../public/sw.js');
+contient('le service worker retombe sur la coquille pour toute navigation', "if (r.mode === 'navigate') {", $sw);

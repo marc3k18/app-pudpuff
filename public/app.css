@@ -409,3 +409,6 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .graph .zone.choisie { fill: var(--fond-3); }
 .graph .axe { stroke: var(--trait); stroke-width: 1; }
 .graph-valeur { min-height: 1.5em; margin: .2rem 0 0; font-variant-numeric: tabular-nums; }
+
+/* ---------- Raccourci « J'en ai fumé une » (R38) ---------- */
+.btn-fume.evidence { outline: 4px solid var(--lien); outline-offset: 3px; }

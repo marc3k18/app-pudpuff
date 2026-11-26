@@ -1,6 +1,6 @@
 // Service worker de Pu d'Puff! : coquille de l'appli en cache (hors ligne), notifications.
 const CACHE = 'pudpuff-v1.0.1';
-const STATIC = ['/app.css?v=18', '/app.js?v=9', '/bricolage.ttf'];
+const STATIC = ['/app.css?v=19', '/app.js?v=10', '/bricolage.ttf'];
 const COQUILLE = '/';
 
 self.addEventListener('install', (e) => {
@@ -21,6 +21,11 @@ self.addEventListener('fetch', (e) => {
       if (resp.ok && !resp.redirected) { const c = resp.clone(); caches.open(CACHE).then((x) => x.put(COQUILLE, c)); }
       return resp;
     }).catch(() => caches.match(COQUILLE)));
+    return;
+  }
+  // R38 : hors ligne, toute autre navigation retombe sur l'écran du jour (bandeau « Hors ligne »)
+  if (r.mode === 'navigate') {
+    e.respondWith(fetch(r).catch(() => caches.match(COQUILLE).then((m) => m || Response.error())));
     return;
   }
   // Fichiers statiques et icônes (numéro de version dans l'adresse) : cache d'abord

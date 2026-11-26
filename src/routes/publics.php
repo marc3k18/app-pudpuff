@@ -22,6 +22,10 @@ if ($chemin === '/manifest.webmanifest') {
             ['src' => '/icon-512.png?v=' . $v, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
             ['src' => '/maskable-512.png?v=' . $v, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
         ],
+        // R38 : raccourci depuis l'icône. Il ouvre l'accueil et met le bouton en évidence, sans rien noter tout seul.
+        'shortcuts' => [
+            ['name' => 'J\'en ai fumé une', 'short_name' => 'J\'en ai fumé une', 'url' => '/?noter=1', 'icons' => [['src' => '/icon-192.png?v=' . $v, 'sizes' => '192x192', 'type' => 'image/png']]],
+        ],
     ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }

@@ -441,6 +441,18 @@ document.addEventListener('click', (ev) => {
   });
   $('#d-double-oui').addEventListener('click', () => { $('#d-double').close(); noter(); });
 
+  // R38 : arrivé par le raccourci de l'icône : le bouton est mis en évidence, rien n'est noté tout seul
+  // (un rechargement ne doit pas ajouter une cigarette), et le paramètre est retiré de l'adresse.
+  if (new URLSearchParams(location.search).get('noter') === '1') {
+    const b = $('#b-fume');
+    b.classList.add('evidence');
+    b.focus({ preventScroll: true });
+    history.replaceState(null, '', '/');
+    const fin = () => b.classList.remove('evidence');
+    b.addEventListener('click', fin, { once: true });
+    setTimeout(fin, 8000);
+  }
+
 
   $('#b-resiste').addEventListener('click', async () => {
     await fileAjout({ type: 'envie', uuid: uuid(), ts: Date.now(), origine: 'bouton', resultat: 'resistee' });
