@@ -98,7 +98,7 @@ if ($chemin === '/suivi') {
     foreach (q('SELECT ts FROM cigarettes WHERE supprimee = 0 AND jour >= ?', [$depuis])->fetchAll() as $c) {
         $heures[intdiv(minutes_locales(ts_utc((string)$c['ts'])), 60)]++;
     }
-    $h .= '<section class="bloc"><h2>Les heures où tu fumes le plus</h2>' . barres($heures, null, 'Cigarettes par heure', array_map(fn($i) => $i . ' h', range(0, 23))) . '</section>';
+    $h .= '<section class="bloc"><h2>Les heures où tu fumes le plus</h2>' . barres($heures, null, 'Cigarettes par heure', array_map(fn($i) => $i . ' h', range(0, 23)), null, [0 => '0 h', 6 => '6 h', 12 => '12 h', 18 => '18 h', 23 => '23 h']) . '</section>';
 
     $dec = q('SELECT COALESCE(d.nom, \'Pas précisé\') AS nom, COUNT(*) AS n FROM cigarettes c LEFT JOIN declencheurs d ON d.id = c.declencheur_id WHERE c.supprimee = 0 AND c.jour >= ? GROUP BY nom ORDER BY n DESC', [$depuis])->fetchAll();
     $tot = max(1, array_sum(array_column($dec, 'n')));

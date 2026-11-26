@@ -6,8 +6,8 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 16;
-const VERSION_JS = 8;
+const VERSION_CSS = 17;
+const VERSION_JS = 9;
 
 function entetes_securite(): void
 {
@@ -144,18 +144,27 @@ function pluriel(int $n, string $un, string $plusieurs): string
     return $n . ' ' . (abs($n) >= 2 ? $plusieurs : $un);
 }
 
-/** Petit graphique à barres SVG (sans style en ligne). $series : [['valeur' => int, 'libelle' => string, 'classe' => string]]. */
-function barres(array $vals, ?array $limites = null, string $titre = '', array $etiquettes = [], ?array $courbe = null): string
+/**
+ * Petit graphique à barres SVG (sans style en ligne). $vals : valeurs; $limites : ligne d'objectif (facultative);
+ * $etiquettes : une par barre; $courbe : moyenne mobile (R06); $reperes : [indice => libellé] sous l'axe (R35, ex. 6 h, 12 h, 18 h).
+ * R35 : valeur maximale écrite sur l'axe, chaque barre porte data-e et data-v (le téléphone écrit « étiquette : valeur »
+ * sous le graphique quand on la touche), dépassement hachuré en plus de la couleur.
+ */
+function barres(array $vals, ?array $limites = null, string $titre = '', array $etiquettes = [], ?array $courbe = null, array $reperes = []): string
 {
     $n = count($vals);
     if ($n === 0) return '<p class="vide">Pas encore de données.</p>';
     $max = max(1, max($vals), $limites ? max($limites) : 0, $courbe ? (int)ceil(max($courbe)) : 0);
-    $w = 320; $h = 120; $bw = $w / $n;
-    $s = '<svg class="graph" viewBox="0 0 ' . $w . ' ' . ($h + 16) . '" role="img" aria-label="' . e($titre) . '">';
+    $w = 320; $h = 120; $bw = $w / $n; $haut = 12;
+    $s = '<figure class="graphique"><svg class="graph" viewBox="0 -' . $haut . ' ' . $w . ' ' . ($h + 16 + $haut) . '" role="img" aria-label="' . e($titre) . '">'
+        . '<text class="t" x="0" y="-2">' . e((string)$max) . '</text><line class="axe" x1="0" y1="0" x2="' . $w . '" y2="0"/>';
     foreach ($vals as $i => $v) {
         $bh = $h * $v / $max;
         $over = $limites !== null && $v > ($limites[$i] ?? PHP_INT_MAX);
-        $s .= '<rect class="' . ($over ? 'b-trop' : 'b') . '" x="' . round($i * $bw + 1, 1) . '" y="' . round($h - $bh, 1) . '" width="' . round(max(1, $bw - 2), 1) . '" height="' . round($bh, 1) . '"><title>' . e(($etiquettes[$i] ?? '') . ' : ' . $v) . '</title></rect>';
+        $et = (string)($etiquettes[$i] ?? '');
+        // Zone tactile pleine hauteur (invisible), puis la barre
+        $s .= '<rect class="zone" data-e="' . e($et) . '" data-v="' . e((string)$v) . ($limites !== null ? '" data-l="' . e((string)($limites[$i] ?? '')) : '') . '" x="' . round($i * $bw, 1) . '" y="0" width="' . round($bw, 1) . '" height="' . $h . '"/>'
+            . '<rect class="' . ($over ? 'b-trop' : 'b') . '" x="' . round($i * $bw + 1, 1) . '" y="' . round($h - $bh, 1) . '" width="' . round(max(1, $bw - 2), 1) . '" height="' . round($bh, 1) . '"><title>' . e($et . ' : ' . $v) . '</title></rect>';
     }
     if ($limites !== null) {
         $pts = [];
@@ -172,10 +181,12 @@ function barres(array $vals, ?array $limites = null, string $titre = '', array $
         foreach (array_values($courbe) as $i => $v) $pts[] = round(($i + .5) * $bw, 1) . ',' . round($h - $h * $v / $max, 1);
         $s .= '<polyline class="moy" points="' . implode(' ', $pts) . '"/>';
     }
-    if ($etiquettes) {
+    if ($reperes) {
+        foreach ($reperes as $i => $lib) $s .= '<text class="t" x="' . round(($i + .5) * $bw, 1) . '" y="' . ($h + 13) . '" text-anchor="middle">' . e($lib) . '</text>';
+    } elseif ($etiquettes) {
         $s .= '<text class="t" x="0" y="' . ($h + 13) . '">' . e($etiquettes[0]) . '</text><text class="t" x="' . $w . '" y="' . ($h + 13) . '" text-anchor="end">' . e($etiquettes[$n - 1]) . '</text>';
     }
-    return $s . '</svg>';
+    return $s . '</svg><figcaption class="graph-valeur petit" aria-live="polite">Touche une barre pour voir sa valeur.</figcaption></figure>';
 }
 
 /**

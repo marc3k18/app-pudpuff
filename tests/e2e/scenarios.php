@@ -354,3 +354,11 @@ egal('sous H : aucune prolongation possible', 'continuer', val("SELECT decision 
 section('R24');
 $e = etat_page(get('/')[2]);
 verifie('l\'état du jour porte un message calculé, avec le compteur au moment du calcul', isset($e['message']['texte'], $e['message']['fumees']) && $e['message']['fumees'] === $e['fumees'], $e['message'] ?? null);
+
+/* ---------- R35 : graphiques lisibles au doigt ---------- */
+section('R35');
+[, , $h] = get('/suivi?fenetre=30');
+contient('valeur maximale écrite sur l\'axe', '<text class="t" x="0" y="-2">', $h);
+contient('chaque barre porte sa valeur pour le toucher', 'data-v="', $h);
+contient('zone qui affiche la valeur touchée', 'class="graph-valeur petit" aria-live="polite"', $h);
+contient('repères 6 h, 12 h, 18 h sur le graphique des heures', 'text-anchor="middle">12 h</text>', $h);

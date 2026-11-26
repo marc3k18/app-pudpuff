@@ -118,6 +118,18 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
   maj().catch(() => {});
 })();
 
+// ---------- Graphiques (R35) : la barre touchée écrit « étiquette : valeur » sous le graphique ----------
+document.addEventListener('click', (ev) => {
+  const z = ev.target.closest('.graph .zone');
+  if (!z) return;
+  const fig = z.closest('figure');
+  const sortie = fig && fig.querySelector('.graph-valeur');
+  if (!sortie) return;
+  fig.querySelectorAll('.zone.choisie').forEach((x) => x.classList.remove('choisie'));
+  z.classList.add('choisie');
+  sortie.textContent = z.dataset.e + ' : ' + z.dataset.v + (z.dataset.l ? ' (objectif ' + z.dataset.l + ')' : '');
+});
+
 // ---------- Achats : prix prérempli selon le format et la quantité ----------
 (() => {
   const f = $('.form-achat');
