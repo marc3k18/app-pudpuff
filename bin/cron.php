@@ -9,10 +9,10 @@ declare(strict_types=1);
  * Essai sans rien envoyer : php bin/cron.php --essai
  */
 if (PHP_SAPI !== 'cli') exit(1);
-require __DIR__ . '/../src/bootstrap.php';
-require __DIR__ . '/../src/donnees.php';
-require __DIR__ . '/../src/webauthn.php';
-require __DIR__ . '/../src/push.php';
+require_once __DIR__ . '/../src/bootstrap.php';
+require_once __DIR__ . '/../src/donnees.php';
+require_once __DIR__ . '/../src/webauthn.php';
+require_once __DIR__ . '/../src/push.php';
 
 $essai = in_array('--essai', $argv, true);
 const FENETRE_MIN = 10;
@@ -90,11 +90,14 @@ if (reglage('notif_soir') === '1' && dans_fenetre($minute, reglage_int('notif_so
     else notifier('soir', $auj, 'soir:' . $auj, 'Bilan du jour : ' . $fumees . ' sur ' . $permises . '. ' . ($fumees <= $permises ? 'Belle journée!' : 'Demain, on repart à neuf.'));
 }
 
-// Achat attendu bientôt : stock estimé sous un jour de consommation (seuil réglable)
+// Achat attendu bientôt (R49) : le reste de la cartouche quand une période est ouverte, sinon le stock estimé,
+// sous un jour de consommation (seuil réglable). Des paquets en plus de la cartouche peuvent faire arriver l'alerte un peu tôt.
 if (reglage('notif_achat') === '1' && q('SELECT 1 FROM achats LIMIT 1')->fetchColumn()) {
     $conso = max(1, $permises);
-    if (stock_courant() < $conso * max(1, reglage_int('notif_achat_seuil_jours'))) {
-        notifier('achat', $auj, 'achat:' . $auj, 'Ton stock achève : il t\'en reste environ ' . stock_courant() . '. Pense à ton prochain achat.', '/achats');
+    $dc = decompte_courant();
+    $reste = $dc ? max(0, (int)$dc['reste']) : stock_courant();
+    if ($reste < $conso * max(1, reglage_int('notif_achat_seuil_jours'))) {
+        notifier('achat', $auj, 'achat:' . $auj, ($dc ? 'Ta cartouche achève' : 'Ton stock achève') . ' : il t\'en reste environ ' . $reste . '. Pense à ton prochain achat.', '/argent');
     }
 }
 
