@@ -276,6 +276,25 @@ function bloc_etapes_sante(): string
     return $h . '</ul></details>';
 }
 
+/** R20 : les déclencheurs les plus fréquents des $jours derniers jours, avec leur part et leur plan. */
+function declencheurs_frequents(int $n = 3, int $jours = 30): array
+{
+    $depuis = jour_ajoute(aujourdhui(), -($jours - 1));
+    $tot = (int)q('SELECT COUNT(*) FROM cigarettes WHERE supprimee = 0 AND jour >= ?', [$depuis])->fetchColumn();
+    $r = q('SELECT d.id, d.nom, d.plan, COUNT(*) AS n FROM cigarettes c JOIN declencheurs d ON d.id = c.declencheur_id
+            WHERE c.supprimee = 0 AND c.jour >= ? GROUP BY d.id, d.nom, d.plan ORDER BY n DESC, d.ordre, d.id LIMIT ' . max(1, min(10, $n)), [$depuis])->fetchAll();
+    return array_map(fn($x) => $x + ['pct' => $tot > 0 ? arrondi_div((int)$x['n'] * 100, $tot) : 0], $r);
+}
+
+if ($post && $chemin === '/parcours/plan-declencheur') {
+    $id = (int)($_POST['id'] ?? 0);
+    if ($id > 0 && q('SELECT 1 FROM declencheurs WHERE id = ?', [$id])->fetchColumn()) {
+        q('UPDATE declencheurs SET plan = ? WHERE id = ?', [clip($_POST['plan'] ?? '', 200), $id]);
+        flash('Plan enregistré.');
+    }
+    redirect('/parcours#declencheurs');
+}
+
 if ($chemin === '/plan') redirect('/parcours');
 if ($chemin === '/plus/aide') redirect('/parcours#aide');
 
@@ -333,6 +352,21 @@ if ($chemin === '/parcours') {
         }
         if ($fa['titre'] === 'Je change mes habitudes') $h .= '<li class="petit">Horaire planifié : une option à cocher dans les autres méthodes, qui répartit tes cigarettes dans la journée.</li>';
         $h .= '</ul></details>';
+    }
+    $h .= '</section>';
+
+    // R20 : mes déclencheurs, les 3 plus fréquents des 30 derniers jours, et un plan « quand, alors » pour chacun
+    $freq = declencheurs_frequents(3, 30);
+    $h .= '<section class="bloc" id="declencheurs"><h2>Mes déclencheurs</h2>';
+    if (!$freq) $h .= '<p class="vide">Quand tu choisis ce qui a déclenché une cigarette, tes 3 déclencheurs les plus fréquents apparaissent ici.</p>';
+    else {
+        $h .= '<p class="petit">Les 30 derniers jours. Écris un plan d\'une ligne : il s\'affiche quand tu choisis ce déclencheur, et pendant le minuteur d\'envie.</p>';
+        foreach ($freq as $d) {
+            $h .= '<div class="declencheur"><p><strong>' . e($d['nom']) . '</strong> : ' . e(pluriel((int)$d['n'], 'cigarette', 'cigarettes')) . ' (' . (int)$d['pct'] . ' %)</p>'
+                . form('/parcours/plan-declencheur', '<input type="hidden" name="id" value="' . (int)$d['id'] . '">'
+                    . champ('plan', 'Quand ' . mb_strtolower((string)$d['nom']) . ', alors...', (string)($d['plan'] ?? ''), 'text', ['maxlength' => '200', 'placeholder' => 'ex. je sors marcher 5 minutes d\'abord', 'id' => 'f-plan-' . (int)$d['id']])
+                    . bouton('Enregistrer', 'btn secondaire'), 'form') . '</div>';
+        }
     }
     $h .= '</section>';
 

@@ -38,7 +38,7 @@ const REGLAGES_DEFS = [
 
 /** Listes modifiables : table => [titre, colonnes [nom => [libellé, type]]] (type : texte, int, bool, url, contexte, typebadge, prix). */
 const LISTES = [
-    'declencheurs' => ['Déclencheurs', ['nom' => ['Nom', 'texte'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
+    'declencheurs' => ['Déclencheurs', ['nom' => ['Nom', 'texte', 60], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool'], 'plan' => ['Plan « quand, alors »', 'texte', 200]]],
     'moments' => ['Moments (méthode F)', ['nom' => ['Nom', 'texte'], 'quantite' => ['Quantité par jour', 'int'], 'difficulte' => ['Difficulté (1 à 5)', 'int'], 'ordre' => ['Ordre', 'int'], 'declencheur_id' => ['Déclencheur lié', 'declencheur'], 'actif' => ['Actif', 'bool']]],
     'formats_achat' => ['Formats d\'achat', ['nom' => ['Nom', 'texte'], 'nb_cigs' => ['Cigarettes', 'int'], 'prix_cents' => ['Prix habituel ($)', 'prix'], 'ouvre_decompte' => ['Ouvre un décompte', 'bool'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
     'phrases' => ['Phrases d\'encouragement', ['contexte' => ['Contexte', 'contexte'], 'texte' => ['Texte', 'texte'], 'actif' => ['Active', 'bool']]],

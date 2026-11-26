@@ -6,8 +6,8 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 11;
-const VERSION_JS = 5;
+const VERSION_CSS = 12;
+const VERSION_JS = 6;
 
 function entetes_securite(): void
 {
@@ -95,9 +95,11 @@ function form(string $action, string $contenu, string $classe = 'form'): string
 
 function champ(string $nom, string $libelle, string $valeur = '', string $type = 'text', array $attr = []): string
 {
+    // Un attribut id donné remplace l'identifiant tiré du nom (champ répété dans une page)
+    $id = isset($attr['id']) ? (string)$attr['id'] : 'f-' . preg_replace('~[^a-z0-9_-]~', '-', $nom);
+    unset($attr['id']);
     $a = '';
     foreach ($attr as $k => $v) $a .= $v === true ? ' ' . e($k) : ' ' . e($k) . '="' . e($v) . '"';
-    $id = 'f-' . preg_replace('~[^a-z0-9_-]~', '-', $nom);
     return '<label class="champ" for="' . e($id) . '"><span>' . e($libelle) . '</span><input id="' . e($id) . '" name="' . e($nom) . '" type="' . e($type) . '" value="' . e($valeur) . '"' . $a . '></label>';
 }
 

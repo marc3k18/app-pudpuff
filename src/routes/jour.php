@@ -36,7 +36,7 @@ function etat_jour(): array
     $dc = decompte_courant();
     $etat['semaine'] = semaine_courante();
     $etat['cartouche'] = $dc ? ['pct' => $dc['pct'], 'fin_projetee' => $dc['fin_projetee'], 'fin_projetee_txt' => $dc['fin_projetee'] ? date_fr($dc['fin_projetee']) : null, 'jour1' => $dc['jour1'], 'jour1_txt' => date_fr($dc['jour1']), 'reste' => $dc['reste'], 'cible' => $dc['cible'], 'cible_txt' => date_fr($dc['cible']), 'jours' => $dc['jours'], 'par_jour' => $dc['par_jour'], 'depasse' => $dc['depasse'], 'budget' => $dc['budget']] : null;
-    $etat['declencheurs'] = q('SELECT id, nom FROM declencheurs WHERE actif = 1 ORDER BY ordre, id')->fetchAll();
+    $etat['declencheurs'] = q("SELECT id, nom, COALESCE(plan, '') AS plan FROM declencheurs WHERE actif = 1 ORDER BY ordre, id")->fetchAll();
     // R02 : tous les noms, actifs ou non, pour l'historique du jour (un déclencheur désactivé depuis garde son nom)
     $etat['noms_declencheurs'] = array_column(q('SELECT id, nom FROM declencheurs')->fetchAll(), 'nom', 'id');
     $etat['noms_moments'] = array_column(q('SELECT id, nom FROM moments')->fetchAll(), 'nom', 'id');

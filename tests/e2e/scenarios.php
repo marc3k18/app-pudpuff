@@ -238,3 +238,18 @@ egal('activée dans l\'Administration, texte complet gardé (plus de 400 caract�
 [, , $h] = get('/parcours');
 contient('fiche active : affichée dans Parcours', e_html($r1['titre']), $h);
 contient('avec son lien « Source »', 'Source : <a href="' . $r1['source_url'], $h);
+
+/* ---------- R20 : plans « quand, alors » ---------- */
+section('R20');
+exec('mariadb pudpuff_test < ' . escapeshellarg($racine . '/db/migrations/008_plan_declencheur.sql') . ' 2>&1', $o20, $rc20);
+egal('migration 008 rejouable sur une base déjà à jour', 0, $rc20);
+$cafe = (int)val("SELECT id FROM declencheurs WHERE nom = 'Café'");
+api('/api/evenements', ['evenements' => [['type' => 'cigarette', 'uuid' => uuid(), 'ts' => $heure * 1000, 'declencheur_id' => $cafe]]]);
+[, , $h] = get('/parcours');
+contient('Parcours : le déclencheur fréquent et sa part', '<strong>Café</strong>', $h);
+post('/parcours/plan-declencheur', ['id' => $cafe, 'plan' => 'je sors marcher 5 minutes d\'abord']);
+$e = etat_page(get('/')[2]);
+$pc = array_values(array_filter($e['declencheurs'], fn($d) => (int)$d['id'] === $cafe))[0] ?? [];
+egal('le plan est dans l\'état du jour (donc hors ligne aussi)', 'je sors marcher 5 minutes d\'abord', $pc['plan'] ?? null);
+$pv = array_values(array_filter($e['declencheurs'], fn($d) => $d['nom'] === 'Stress'))[0] ?? [];
+egal('un plan vide reste vide', '', $pv['plan'] ?? null);

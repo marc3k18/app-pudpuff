@@ -382,7 +382,7 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     const box = $('#j-quoi-choix');
     const m = etat.moments;
     $('#j-quoi-titre').textContent = m ? 'C\'était quel moment?' : 'C\'était quoi?';
-    const items = m ? m.map((x) => ({ k: 'moment_id', id: x.id, nom: x.nom, epuise: x.fumees >= x.permis })).concat([{ k: 'moment_id', id: null, nom: 'Autre' }]) : etat.declencheurs.map((x) => ({ k: 'declencheur_id', id: x.id, nom: x.nom }));
+    const items = m ? m.map((x) => ({ k: 'moment_id', id: x.id, nom: x.nom, epuise: x.fumees >= x.permis })).concat([{ k: 'moment_id', id: null, nom: 'Autre' }]) : etat.declencheurs.map((x) => ({ k: 'declencheur_id', id: x.id, nom: x.nom, plan: x.plan || '' }));
     box.replaceChildren();
     for (const it of items) {
       const b = document.createElement('button');
@@ -391,7 +391,12 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
       if (it.epuise) b.className = 'epuise';
       b.addEventListener('click', async () => {
         cacherQuoi();
-        await fileAjout({ type: 'preciser', uuid: cigUuid, ts: Date.now(), [it.k]: it.id });
+        const ev = { type: 'preciser', uuid: cigUuid, ts: Date.now(), [it.k]: it.id };
+        await fileAjout(ev);
+        etat = appliquer(etat, [ev]);
+        rendre();
+        // R20 : le plan « quand, alors » de ce déclencheur, quelques secondes à la place du message (vient de l'état en cache)
+        if (it.plan) { $('#j-phrase').textContent = 'Ton plan : ' + it.plan; setTimeout(() => rendre(), 10000); }
         envoyer();
       });
       box.appendChild(b);
@@ -422,7 +427,9 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     await fileAjout({ type: 'envie', uuid: id, ts: Date.now(), origine: 'minuteur', resultat: 'en_cours' });
     envoyer();
     const fin = Date.now() + etat.minuteur_min * 60000;
-    const trucs = etat.trucs.length ? etat.trucs : ['Respire lentement.'];
+    // R20 : les plans « quand, alors » de Marc s'ajoutent aux trucs du minuteur
+    const plans = (etat.declencheurs || []).filter((x) => x.plan).map((x) => x.nom + ' : ' + x.plan);
+    const trucs = plans.concat(etat.trucs).length ? plans.concat(etat.trucs) : ['Respire lentement.'];
     let i = 0;
     $('#d-envie-fin').hidden = true;
     $('#d-envie-abandon').hidden = false;
