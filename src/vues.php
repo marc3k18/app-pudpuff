@@ -6,7 +6,7 @@ declare(strict_types=1);
  * CSP stricte : aucun script en ligne, aucun style en ligne (pas d'attribut style).
  */
 
-const VERSION_CSS = 15;
+const VERSION_CSS = 16;
 const VERSION_JS = 8;
 
 function entetes_securite(): void
@@ -48,6 +48,8 @@ function sprite(): string
         . '<symbol id="cig-blanche" viewBox="0 0 16 64"><rect class="c-papier" x="3" y="2" width="10" height="40" rx="2"/><rect class="c-filtre" x="3" y="42" width="10" height="20" rx="2"/><path class="c-grain" d="M6 46h1M9 50h1M6 55h1M10 58h1"/></symbol>'
         . '<symbol id="cig-fumee" viewBox="0 0 16 64"><rect class="c-cendre" x="3" y="40" width="10" height="4" rx="1"/><rect class="c-filtre-f" x="3" y="44" width="10" height="18" rx="2"/></symbol>'
         . '<symbol id="cig-trop" viewBox="0 0 16 64"><rect class="c-trop" x="3" y="2" width="10" height="60" rx="2"/><path class="c-braise" d="M3 6h10"/></symbol>'
+        // R29 et R35 : hachures du dépassement, pour la rangée et les graphiques
+        . '<pattern id="hachures" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)"><rect class="h-fond" width="6" height="6"/><rect class="h-trait" width="2.4" height="6"/></pattern>'
         . '</defs></svg>';
 }
 
