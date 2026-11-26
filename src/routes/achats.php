@@ -47,7 +47,7 @@ if ($chemin === '/achats' && $post) {
         foreach ($eff as $x) $l .= '<tr><td>' . e(date_fr($x['jour'])) . '</td><td>' . e(argent($x['avant'])) . '</td><td>' . e(argent($x['apres'])) . '</td></tr>';
         $h = '<section class="bloc"><h1>Achat du ' . e(date_fr($jour, true)) . '</h1>'
             . '<p>' . e($qte . ' × ' . $f['nom']) . ' pour ' . e(argent((int)$prix)) . '. Le coût par cigarette de ces journées déjà terminées va changer :</p>'
-            . ($eff ? '<table class="tableau"><thead><tr><th>Jour</th><th>Sauvé avant</th><th>Sauvé après</th></tr></thead><tbody>' . $l . '</tbody></table>' : '<p>Aucune journée terminée n\'est touchée.</p>')
+            . ($eff ? '<table class="tableau"><thead><tr><th>Jour</th><th>Économie avant</th><th>Économie après</th></tr></thead><tbody>' . $l . '</tbody></table>' : '<p>Aucune journée terminée n\'est touchée.</p>')
             . form('/achats', '<input type="hidden" name="format" value="' . $fid . '"><input type="hidden" name="quantite" value="' . $qte . '"><input type="hidden" name="jour" value="' . e($jour) . '"><input type="hidden" name="prix" value="' . e((string)$_POST['prix']) . '"><input type="hidden" name="confirmer" value="1">'
                 . bouton('Confirmer et recalculer', 'btn'), 'form')
             . '<p><a href="/achats">Annuler</a></p></section>';

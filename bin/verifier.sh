@@ -53,6 +53,9 @@ if git -C "$APP" ls-files -z | xargs -0 grep -lE '^(DB_PASS|VAPID_PRIVATE_B64)=.
 ok "aucun secret dans les fichiers suivis par git"
 if grep -rlP '[\x{2013}\x{2014}]' "$APP/src" "$APP/public" "$APP/bin" "$APP/db" "$APP/docs" "$APP/README.md" 2>/dev/null | grep -q .; then ko "tiret long ou moyen trouvé : $(grep -rlP '[\x{2013}\x{2014}]' "$APP/src" "$APP/public" "$APP/bin" "$APP/db" "$APP/docs" "$APP/README.md" | head -3)"; fi
 ok "aucun tiret long ni moyen"
+# R14 : le mot « sauvé » ne s'affiche plus nulle part (les noms internes sauve, sauves restent)
+if grep -rniE --exclude=verifier.sh "sauvée?s?\b" "$APP/src" "$APP/public" "$APP/bin" "$APP/db/schema.sql" "$APP/db/depart.sql" | grep -q .; then ko "le mot sauvé est encore affiché : $(grep -rniE --exclude=verifier.sh "sauvée?s?\b" "$APP/src" "$APP/public" "$APP/bin" "$APP/db/schema.sql" "$APP/db/depart.sql" | head -3)"; fi
+ok "vocabulaire de l'argent : aucun « sauvé » à l'écran"
 if grep -rnE "include|require" "$APP/src" "$APP/public" "$APP/bin" | grep -vE "__DIR__|require_once __DIR__" | grep -E "/var/www/(tchin|picsou)|aqara" | grep -q .; then ko "un fichier inclut une autre application"; fi
 ok "cloisonnement : aucun include hors de /var/www/pudpuff"
 

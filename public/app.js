@@ -249,7 +249,7 @@ const duree = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m < 6
     const a = e.argent;
     const dep = a.nb > 0 ? arrondiDiv(fum * a.prix, a.nb) : 0;
     const sauve = a.nb > 0 ? arrondiDiv((a.reference - perm) * a.prix, a.nb) : 0;
-    $('#j-argent').innerHTML = '<div><span>Dépensé aujourd\'hui</span><strong>' + argent(dep) + '</strong></div><div><span>Sauvé si tu restes à l\'objectif</span><strong>' + argent(sauve) + '</strong></div>';
+    $('#j-argent').innerHTML = '<div><span>Dépensé aujourd\'hui</span><strong>' + argent(dep) + '</strong></div><div><span>Économie possible aujourd\'hui</span><strong>' + argent(sauve) + '</strong></div>';
   };
 
   const majHorsLigne = (horsLigne) => { const b = $('#hors-ligne'); if (b) b.hidden = !horsLigne; };

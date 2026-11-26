@@ -59,8 +59,8 @@ WHERE NOT EXISTS (SELECT 1 FROM trucs);
 INSERT INTO badges (type, nom, description, seuil, ordre)
 SELECT * FROM (SELECT 'serie' AS t, '7 jours dans l''objectif' AS n, '7 jours de suite à l''objectif ou en dessous.' AS d, 7 AS s, 1 AS o UNION ALL
                SELECT 'cartouche', 'Une cartouche qui dure', 'Sur 14 jours de suite, pas plus d''une cartouche fumée.', 14, 2 UNION ALL
-               SELECT 'sauve', '100 $ sauvés', '100 $ de sauvés depuis le début.', 10000, 3 UNION ALL
-               SELECT 'sauve', '500 $ sauvés', '500 $ de sauvés depuis le début.', 50000, 4 UNION ALL
+               SELECT 'sauve', '100 $ d''économie', '100 $ d''économie par rapport à avant, depuis le début.', 10000, 3 UNION ALL
+               SELECT 'sauve', '500 $ d''économie', '500 $ d''économie par rapport à avant, depuis le début.', 50000, 4 UNION ALL
                SELECT 'palier', 'Premier palier plus bas', 'Un premier jour avec un objectif sous celui du départ.', 0, 5 UNION ALL
                SELECT 'zero', 'Premier jour sans cigarette', 'Une journée complète sans cigarette.', 0, 6) d
 WHERE NOT EXISTS (SELECT 1 FROM badges);
@@ -85,7 +85,7 @@ SELECT * FROM (
  SELECT 'envie', 'Une de moins. Bien joué.' UNION ALL
  SELECT 'palier', 'Nouveau palier! Ton objectif baisse d''un cran : t''es prêt.' UNION ALL
  SELECT 'serie', 'Ça fait plusieurs jours de suite que tu respectes ton objectif. Fier de toi!' UNION ALL
- SELECT 'cartouche', 'Ta cartouche dure plus longtemps que prévu. Ça, c''est de l''argent sauvé.' UNION ALL
+ SELECT 'cartouche', 'Ta cartouche dure plus longtemps que prévu. Ça, c''est de l''argent qui reste dans tes poches.' UNION ALL
  SELECT 'matin', 'Bon matin! Une journée à la fois.' UNION ALL
  SELECT 'matin', 'Nouvelle journée, nouveau compteur.' UNION ALL
  SELECT 'soir', 'Fin de journée : regarde le chemin fait aujourd''hui.' UNION ALL

@@ -424,7 +424,7 @@ function cout_du_jour(string $jour, array $achats, array $prix, int $nbCartouche
     return ['prix' => $p === null ? 0 : (int)$p['prix_cents'], 'nb' => max(1, $nbCartouche)];
 }
 
-/** Dépensé et sauvé d'une journée (sauvé peut être négatif). */
+/** Dépensé et économie d'une journée par rapport à la référence (clé interne « sauve », peut être négative). */
 function argent_jour(int $fumees, int $reference, int $prix, int $nb): array
 {
     return ['depense' => montant($fumees, $prix, $nb), 'sauve' => montant($reference - $fumees, $prix, $nb)];
@@ -459,7 +459,7 @@ function cible_duree_cartouche(int $nbCartouche, int $permis): ?float
     return $permis <= 0 ? null : round($nbCartouche / $permis, 1);
 }
 
-/** Projection : moyenne du sauvé par jour × 365 pour l'année, année / 12 pour le mois (cents). */
+/** Projection : moyenne de l'économie par jour × 365 pour l'année, année / 12 pour le mois (cents). */
 function projection(array $sauves, int $fenetre): ?array
 {
     $m = moyenne_fenetre($sauves, $fenetre);

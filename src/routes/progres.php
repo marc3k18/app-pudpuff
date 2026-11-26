@@ -17,6 +17,8 @@ if ($chemin === '/progres') {
     $fen = max(1, reglage_int('fenetre_moyenne'));
     $nbC = reglage_int('nb_cartouche');
     $totSauve = array_sum(array_column($jours, 'sauve'));
+    $totDepense = array_sum(array_column($jours, 'depense'));
+    $ref = reglage_int('reference');
     $evitees = array_sum(array_map(fn($j) => $j['reference'] - $j['fumees'], $jours));
     $moy = moyenne_fenetre(array_column($jours, 'fumees'), $fen);
     $duree = duree_cartouche($nbC, $moy);
@@ -27,8 +29,9 @@ if ($chemin === '/progres') {
     $h = '<section class="bloc tete-progres"><h1>Tes progrès</h1>';
     if ($jours === []) $h .= '<p class="vide">Les chiffres apparaissent après ta première journée terminée.</p>';
     $h .= '<dl class="chiffres-cles">'
-        . '<div><dt>Sauvé depuis le début</dt><dd class="' . ($totSauve < 0 ? 'neg' : '') . '">' . e(argent($totSauve)) . '</dd></div>'
-        . '<div><dt>Cigarettes évitées</dt><dd>' . e((string)$evitees) . '</dd></div>'
+        . '<div><dt>Dépensé depuis le début</dt><dd>' . e(argent($totDepense)) . '</dd></div>'
+        . '<div><dt>Économie par rapport à avant</dt><dd>' . e(argent($totSauve)) . '</dd><dd class="petit">par rapport à ' . e(pluriel($ref, 'cigarette', 'cigarettes')) . ' par jour</dd></div>'
+        . '<div><dt>Cigarettes évitées</dt><dd>' . e((string)$evitees) . '</dd><dd class="petit">par rapport à ' . e((string)$ref) . ' par jour</dd></div>'
         . '<div><dt>Série en cours</dt><dd>' . e(pluriel(serie($jours), 'jour', 'jours')) . '</dd></div>'
         . '<div><dt>Meilleure série</dt><dd>' . e(pluriel(meilleure_serie($jours), 'jour', 'jours')) . '</dd></div>'
         . '</dl></section>';
@@ -37,7 +40,7 @@ if ($chemin === '/progres') {
         . ($duree === null ? '<strong>une durée indéfinie</strong>' : '<strong>' . e(number_format($duree, 1, ',', ' ')) . ' jours</strong>')
         . '. Ton objectif d\'aujourd\'hui la fait durer ' . ($cible === null ? 'indéfiniment' : e(number_format($cible, 1, ',', ' ')) . ' jours') . '.</p>';
     if ($proj) {
-        $h .= '<p>Projection à ce rythme : ' . e(argent($proj['mois'])) . ' par mois, ' . e(argent($proj['annee'])) . ' par année.</p>';
+        $h .= '<p>Projection de l\'économie à ce rythme : ' . e(argent($proj['mois'])) . ' par mois, ' . e(argent($proj['annee'])) . ' par année.</p>';
     }
     $h .= '</section>';
 
@@ -45,7 +48,7 @@ if ($chemin === '/progres') {
     if ($obj && (int)$obj['montant_cents'] > 0) {
         $m = (int)$obj['montant_cents'];
         $h .= '<section class="bloc"><h2>' . e($obj['nom']) . '</h2><progress max="' . $m . '" value="' . max(0, min($m, $totSauve)) . '"></progress>'
-            . '<p>' . e(argent(max(0, $totSauve))) . ' sur ' . e(argent($m)) . '</p></section>';
+            . '<p>Économie accumulée : ' . e(argent(max(0, $totSauve))) . ' sur ' . e(argent($m)) . '</p><p class="petit">Estimation : l\'argent ne se met pas de côté tout seul.</p></section>';
     }
 
     $g = max(7, reglage_int('fenetre_graphique'));

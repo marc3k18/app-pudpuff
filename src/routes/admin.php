@@ -41,13 +41,13 @@ const LISTES = [
     'formats_achat' => ['Formats d\'achat', ['nom' => ['Nom', 'texte'], 'nb_cigs' => ['Cigarettes', 'int'], 'prix_cents' => ['Prix habituel ($)', 'prix'], 'ouvre_decompte' => ['Ouvre un décompte', 'bool'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
     'phrases' => ['Phrases d\'encouragement', ['contexte' => ['Contexte', 'contexte'], 'texte' => ['Texte', 'texte'], 'actif' => ['Active', 'bool']]],
     'trucs' => ['Trucs du minuteur', ['texte' => ['Texte', 'texte'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
-    'badges' => ['Étapes et badges', ['type' => ['Type', 'typebadge'], 'nom' => ['Nom', 'texte'], 'description' => ['Description', 'texte'], 'seuil' => ['Seuil (jours, ou cents pour sauvé)', 'int'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
+    'badges' => ['Étapes et badges', ['type' => ['Type', 'typebadge'], 'nom' => ['Nom', 'texte'], 'description' => ['Description', 'texte'], 'seuil' => ['Seuil (jours, ou cents pour l\'économie)', 'int'], 'ordre' => ['Ordre', 'int'], 'actif' => ['Actif', 'bool']]],
     'etapes_sante' => ['Étapes santé (Le jour où tu arrêtes)', ['delai_minutes' => ['Délai (minutes)', 'int'], 'delai_texte' => ['Délai affiché', 'texte'], 'texte' => ['Texte', 'texte'], 'source_url' => ['Source (adresse)', 'url'], 'ordre' => ['Ordre', 'int']]],
     'ressources' => ['Ressources d\'aide', ['nom' => ['Nom', 'texte'], 'telephone' => ['Téléphone', 'texte'], 'url' => ['Site', 'url'], 'details' => ['Détails', 'texte'], 'ordre' => ['Ordre', 'int']]],
 ];
 
 const CONTEXTES_PHRASES = ['sous' => 'Sous l\'objectif', 'pile' => 'Pile sur l\'objectif', 'depassement' => 'Dépassement', 'envie' => 'Envie résistée', 'palier' => 'Nouveau palier', 'serie' => 'Série de jours réussis', 'cartouche' => 'Cartouche qui dépasse la cible', 'matin' => 'Matin', 'soir' => 'Soir'];
-const TYPES_BADGES = ['serie' => 'Jours de suite dans l\'objectif', 'cartouche' => 'Cartouche qui dure', 'sauve' => 'Montant sauvé', 'palier' => 'Premier palier plus bas', 'zero' => 'Premier jour sans cigarette'];
+const TYPES_BADGES = ['serie' => 'Jours de suite dans l\'objectif', 'cartouche' => 'Cartouche qui dure', 'sauve' => 'Économie par rapport à avant', 'palier' => 'Premier palier plus bas', 'zero' => 'Premier jour sans cigarette'];
 
 function valeur_liste(string $type, mixed $v): mixed
 {
