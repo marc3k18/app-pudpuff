@@ -174,14 +174,10 @@ if ($chemin === '/') {
             . '<p class="petit">Sans réponse aujourd\'hui, le plan continue normalement.</p></section>';
     }
     $bilan = isset($_GET['bilan']) ? (string)$_GET['bilan'] : '';
-    if ($bilan !== '' && date_valide($bilan) && $bilan <= aujourdhui() && fumees_jour($bilan) === 0) {
-        $l = ligne_plan($bilan);
-        if ($l && !(int)$l['zero_confirme']) {
-            $cartes .= '<section class="carte carte-bilan"><h2>Rien de noté ' . ($bilan === aujourdhui() ? 'aujourd\'hui' : 'le ' . e(date_fr($bilan))) . ', c\'est bien zéro?</h2>'
-                . form('/bilan/zero', '<input type="hidden" name="jour" value="' . e($bilan) . '">' . bouton('Oui, zéro', 'btn'), 'form rangee')
-                . '<p><a class="btn secondaire" href="/plus/corriger?jour=' . e($bilan) . '">Corriger la journée</a></p></section>';
-        }
-    }
+    if ($bilan !== '' && date_valide($bilan) && $bilan <= aujourdhui()) $cartes .= carte_zero($bilan);
+    // R04 : hier sans aucune saisie, sans dépendre des notifications (pas deux fois si ?bilan= vise le même jour)
+    $hier = jour_ajoute(aujourdhui(), -1);
+    if ($hier !== $bilan && $hier >= date_depart()) $cartes .= carte_zero($hier);
     $p = pause_en_cours();
     if ($p) {
         $cartes .= '<section class="carte carte-pause"><p>' . ((string)$p['debut'] > aujourdhui() ? 'Pause prévue à partir de demain' : 'Pause en cours')
@@ -216,6 +212,18 @@ if ($chemin === '/') {
         . '</div></div></div>'
         . dialogues();
     page(APP_NOM, $corps, '/');
+}
+
+/** Carte « rien de noté, c'est bien zéro? » pour un jour sans cigarette pas encore confirmé (plan 5.4, R04). Vide sinon. */
+function carte_zero(string $jour): string
+{
+    if (fumees_jour($jour) !== 0) return '';
+    $l = ligne_plan($jour);
+    if (!$l || (int)$l['zero_confirme']) return '';
+    $quand = $jour === aujourdhui() ? 'aujourd\'hui' : ($jour === jour_ajoute(aujourdhui(), -1) ? 'hier' : 'le ' . date_fr($jour));
+    return '<section class="carte carte-bilan"><h2>' . e(ucfirst($quand)) . ', rien de noté. C\'est bien zéro?</h2>'
+        . form('/bilan/zero', '<input type="hidden" name="jour" value="' . e($jour) . '">' . bouton('Oui, zéro', 'btn'), 'form rangee')
+        . '<p><a class="btn secondaire" href="/plus/corriger?jour=' . e($jour) . '">Corriger la journée</a></p></section>';
 }
 
 /** Fenêtres de l'écran principal (déclencheur, double tap, minuteur, plus tôt). Remplies par app.js. */

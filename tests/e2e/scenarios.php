@@ -1,0 +1,61 @@
+<?php
+declare(strict_types=1);
+// Scénarios de bout en bout, chargés par tests/e2e.php. Chaque section remet la base à neuf au besoin.
+
+/* ---------- Connexion et jour 1 ---------- */
+section('connexion');
+$heure = t('2026-12-01 09:00');
+connexion();
+[$c] = get('/');
+egal('après connexion, / redirige vers le jour 1', 302, $c);
+jour1('2026-11-29');
+[$c, , $h] = get('/');
+egal('accueil', 200, $c);
+egal('état du jour lisible', '2026-12-01', etat_page($h)['jour'] ?? null);
+
+/* ---------- R04 : hier, rien de noté ---------- */
+section('R04');
+contient('journée d\'hier vide : la carte apparaît', 'Hier, rien de noté. C\'est bien zéro?', $h);
+$r = post('/bilan/zero', ['jour' => '2026-11-30']);
+egal('« Oui, zéro » : retour à l\'accueil', '/', lieu($r));
+egal('zero_confirme = 1', 1, (int)val("SELECT zero_confirme FROM plan_jours WHERE jour = '2026-11-30'"));
+[, , $h] = get('/');
+absent('après « Oui, zéro » : la carte disparaît', 'Hier, rien de noté', $h);
+$heure = t('2026-12-02 09:00');
+[, , $h] = get('/');
+contient('le lendemain, hier (1er déc.) vide : la carte', 'Hier, rien de noté', $h);
+fumer(t('2026-12-01 20:00'));
+[, , $h] = get('/');
+absent('une cigarette ajoutée à hier : la carte disparaît', 'Hier, rien de noté', $h);
+[, , $h] = get('/?bilan=2026-12-01');
+absent('?bilan= d\'un jour avec une cigarette : pas de carte', 'rien de noté', $h);
+[, , $h] = get('/?bilan=2026-12-02');
+egal('?bilan= d\'aujourd\'hui vide : une seule carte', 1, substr_count($h, 'rien de noté'));
+
+/* ---------- R03 : annuler puis rétablir par la file ---------- */
+section('R03');
+$u = uuid();
+fumer(t('2026-12-02 10:00'));
+$cible = (string)val("SELECT uuid FROM cigarettes WHERE jour = '2026-12-02' ORDER BY id DESC LIMIT 1");
+$r = api('/api/evenements', ['evenements' => [['type' => 'annuler', 'uuid' => uuid(), 'ts' => $heure * 1000, 'cible' => $cible]]]);
+egal('annuler : compteur à 0', 0, $r[3]['etat']['fumees'] ?? null);
+$r = api('/api/evenements', ['evenements' => [['type' => 'retablir', 'uuid' => uuid(), 'ts' => $heure * 1000, 'cible' => $cible, 'cts' => t('2026-12-02 10:00') * 1000]]]);
+egal('rétablir : compteur à 1', 1, $r[3]['etat']['fumees'] ?? null);
+egal('rétablir : résultat ok', 'ok', $r[3]['resultats'][0]['resultat'] ?? null);
+$r = api('/api/evenements', ['evenements' => [['type' => 'retablir', 'uuid' => uuid(), 'ts' => $heure * 1000, 'cible' => $cible]]]);
+egal('rétablir deux fois : toujours 1', 1, $r[3]['etat']['fumees'] ?? null);
+$r = api('/api/evenements', ['evenements' => [['type' => 'inconnu', 'uuid' => uuid(), 'ts' => $heure * 1000]]]);
+egal('type inconnu : refusé proprement', 'type inconnu', $r[3]['resultats'][0]['resultat'] ?? null);
+$r = api('/api/evenements', ['evenements' => [['type' => 'cigarette', 'uuid' => uuid(), 'ts' => t('2026-10-01 10:00') * 1000]]]);
+egal('événement trop vieux : message du serveur', 'Heure trop ancienne : pas enregistrée.', $r[3]['resultats'][0]['resultat'] ?? null);
+[, , $h] = get('/');
+contient('bandeau d\'état présent (role=status)', 'id="j-bandeau" role="status"', $h);
+
+/* ---------- R14 : vocabulaire ---------- */
+section('R14');
+$heure = t('2026-12-03 09:00');
+[, , $h] = get('/progres');
+contient('Progrès : dépensé depuis le début', 'Dépensé depuis le début', $h);
+contient('Progrès : économie par rapport à avant', 'Économie par rapport à avant', $h);
+contient('Progrès : référence affichée', 'par rapport à 20 cigarettes par jour', $h);
+verifie('Progrès : le mot sauvé n\'est plus là', !preg_match('~[Ss]auvé~u', $h));
