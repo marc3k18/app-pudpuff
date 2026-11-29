@@ -50,3 +50,13 @@ Règle commune à tous les projets du serveur : /opt/kaifi/README.md, section «
 - Messages : tirés des vrais chiffres (`messages_candidats()` dans calc.php), jamais de comparaison défavorable; l'objectif ne baisse jamais sans un choix de Marc.
 - Dépassement en ambre hachuré; le rouge reste pour la barre oblique du compteur et les suppressions. Contrastes vérifiés par calcul (4,5 pour 1 au moins pour le texte).
 - Hors ligne : chaque événement a un identifiant créé sur le téléphone; un renvoi ne crée jamais de doublon. Protection contre les requêtes forgées par l'origine et le cookie SameSite=Strict, sans jeton qui périme.
+
+## Licence
+
+Logiciel privé de Marc (marc3k18). Tous droits réservés : voir `LICENSE`.
+
+Composant de tiers inclus dans le dépôt :
+
+| Composant | Fichier | Licence |
+|---|---|---|
+| Bricolage Grotesque (police) | `public/bricolage.woff2` | SIL Open Font License 1.1 |
