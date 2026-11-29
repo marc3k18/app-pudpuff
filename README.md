@@ -20,7 +20,8 @@ Fiche du serveur : /opt/kaifi/projets/pudpuff.md.
 | `bin/cron.php` | Cron à la minute : ligne du jour, rattrapage, notifications |
 | `bin/lien-acces.php` | Lien d'accès à usage unique (création du compte, dépannage) |
 | `bin/icones.php` | Refaire les icônes à partir d'un logo |
-| `bin/verifier.sh` | Vérification avant publication (doit finir par « Tout est beau. ») |
+| `bin/essais.sh` | Essais du code dans la copie de travail (syntaxe, essais des chiffres, bout en bout, versions), lancés par `projet-git commit` et `projet-git publier` |
+| `bin/verifier.sh` | Vérification de l'application en ligne, lancée par `projet-git publier` après la publication (doit finir par « Tout est beau. ») |
 | `tests/run.php` | Essais des chiffres (plan 11.8), dont des scénarios complets sur une base jetable |
 | `tests/e2e.php`, `tests/e2e/` | Essais de bout en bout : vraies requêtes HTTP sur le serveur intégré de PHP (port 8099) et la base jetable pudpuff_test, jamais la vraie base. Root seulement, lancés par bin/verifier.sh |
 | `public/app.js`, `public/app.css`, `public/sw.js` | Interface, file IndexedDB, service worker |
@@ -32,12 +33,15 @@ Fiche du serveur : /opt/kaifi/projets/pudpuff.md.
 
 ## Publier un changement
 
-1. Éditer dans /var/www/pudpuff (en root); fichiers root:pudpuff en 640, dossiers en 750; storage reste à pudpuff.
+Règle commune à tous les projets du serveur : /opt/kaifi/README.md, section « Git, la règle ». On ne modifie jamais un fichier directement dans /var/www/pudpuff.
+
+1. Ouvrir la copie de travail : `/opt/kaifi/bin/projet-git travail pudpuff`, puis éditer dans /root/travail/pudpuff (en root).
 2. Si app.js ou app.css change : monter `VERSION_JS` ou `VERSION_CSS` dans src/vues.php et le même numéro dans `STATIC` de public/sw.js.
 3. Nouvelle version en tête de src/changelog.php (`APP_VERSION`); le `CACHE` de public/sw.js doit contenir `pudpuff-v` suivi de cette version.
-4. `bash bin/verifier.sh` en root (node --check sur le JavaScript, essais des chiffres, essais de bout en bout).
-5. Un commit git par changement.
+4. Un commit par changement : `/opt/kaifi/bin/projet-git commit pudpuff "message"`. Il lance `bin/essais.sh` (node --check sur le JavaScript, essais des chiffres, essais de bout en bout sur la base jetable, versions) et ne valide rien si un essai échoue.
+5. Mettre en production : `/opt/kaifi/bin/projet-git publier pudpuff`. Il relance les essais, publie, remet les permissions (root:pudpuff, fichiers en 640, dossiers en 750; storage reste à pudpuff), lance `bash bin/verifier.sh` et pose l'étiquette `v` suivie de la version si elle a monté. Revenir en arrière : `/opt/kaifi/bin/projet-git retour pudpuff`.
 6. Textes : français québécois, tutoiement, jamais de tiret long ni de tiret moyen, jamais culpabilisant.
+7. Migration de la base : en root, selon db/migrations/README.md, avec l'accord de Marc et avant de publier le code qui en dépend. Publier ensuite avec `projet-git publier pudpuff --migrations`.
 
 ## Choix assumés
 
