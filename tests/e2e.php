@@ -1,34 +1,34 @@
 <?php
 declare(strict_types=1);
 /*
- * Essais de bout en bout de Pu d'Puff! (version 1.1.0) : vraies requêtes HTTP sur le code de l'appli,
- * servi par le serveur intégré de PHP (tests/e2e/routeur.php), sur la base jetable pudpuff_test.
- * La base réelle « pudpuff » n'est jamais touchée. Root seulement.
- * Usage : php tests/e2e.php   (code de sortie 1 s'il y a un échec)
+ * Pu d'Puff! end-to-end tests: real HTTP requests against the app code,
+ * served by PHP's built-in server (tests/e2e/routeur.php), on the throwaway database pudpuff_test.
+ * The real "pudpuff" database is never touched. Root only.
+ * Usage: php tests/e2e.php   (exit code 1 on any failure)
  */
 if (PHP_SAPI !== 'cli') exit;
 if (!function_exists('posix_geteuid') || posix_geteuid() !== 0) { fwrite(STDERR, "Lancer en root.\n"); exit(2); }
 
 const PORT = 8099;
-const ORIGINE = 'https://pudpuff.kaifi.ca';
+const ORIGIN = 'https://pudpuff.kaifi.ca';
 $racine = dirname(__DIR__);
 $cas = 0; $echecs = 0; $section = '';
-function verifie(string $nom, bool $ok, mixed $vu = null): void
+function check(string $nom, bool $ok, mixed $vu = null): void
 {
     global $cas, $echecs, $section;
     $cas++;
     if (!$ok) { $echecs++; echo "  ÉCHEC [$section] $nom" . ($vu !== null ? ' (obtenu : ' . mb_substr(is_string($vu) ? $vu : json_encode($vu, JSON_UNESCAPED_UNICODE), 0, 300) . ')' : '') . "\n"; }
 }
-function egal(string $nom, mixed $attendu, mixed $vu): void { verifie($nom, $attendu === $vu, $vu); }
-function contient(string $nom, string $aiguille, string $texte): void { verifie($nom, str_contains($texte, $aiguille), $aiguille); }
-function absent(string $nom, string $aiguille, string $texte): void { verifie($nom, !str_contains($texte, $aiguille), $aiguille); }
+function assert_equal(string $nom, mixed $attendu, mixed $vu): void { check($nom, $attendu === $vu, $vu); }
+function contains(string $nom, string $aiguille, string $texte): void { check($nom, str_contains($texte, $aiguille), $aiguille); }
+function missing(string $nom, string $aiguille, string $texte): void { check($nom, !str_contains($texte, $aiguille), $aiguille); }
 function section(string $s): void { global $section; $section = $s; }
-/** Instant UTC d'une heure locale de Toronto. */
+/** UTC instant of a Toronto local time. */
 function t(string $local): int { return (new DateTimeImmutable($local, new DateTimeZone('America/Toronto')))->getTimestamp(); }
 
-/* ---------- Base jetable ---------- */
+/* ---------- Throwaway database ---------- */
 $root = new PDO('mysql:unix_socket=/run/mysqld/mysqld.sock;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-function refaire_base(): PDO
+function rebuild_database(): PDO
 {
     global $root, $racine;
     $root->exec('DROP DATABASE IF EXISTS pudpuff_test');
@@ -45,15 +45,15 @@ function refaire_base(): PDO
 function sql(string $q, array $a = []): array { global $bd; $s = $bd->prepare($q); $s->execute($a); return $s->fetchAll(); }
 function val(string $q, array $a = []): mixed { $r = sql($q, $a); return $r ? array_values($r[0])[0] : null; }
 
-/* ---------- Client HTTP avec cookie de session et heure fixée ---------- */
+/* ---------- HTTP client with session cookie and pinned time ---------- */
 $cookie = '';
 $heure = null;
-/** Requête. Retourne [code, en-têtes (minuscules), corps]. */
+/** Request. Returns [code, headers (lower case), body]. */
 function req(string $methode, string $chemin, array|string|null $donnees = null, array $entetes = []): array
 {
     global $cookie, $heure;
     $c = curl_init('http://127.0.0.1:' . PORT . $chemin);
-    $h = ['Origin: ' . ORIGINE];
+    $h = ['Origin: ' . ORIGIN];
     if ($cookie !== '') $h[] = 'Cookie: __Host-pudpuff=' . $cookie;
     if ($heure !== null) $h[] = 'X-Essai-Maintenant: ' . $heure;
     foreach ($entetes as $e) $h[] = $e;
@@ -77,29 +77,29 @@ function req(string $methode, string $chemin, array|string|null $donnees = null,
 function get(string $chemin): array { return req('GET', $chemin); }
 function post(string $chemin, array $d = []): array { return req('POST', $chemin, $d, ['Content-Type: application/x-www-form-urlencoded']); }
 function api(string $chemin, array $d): array { $r = req('POST', $chemin, json_encode($d), ['Content-Type: application/json', 'Accept: application/json']); $r[3] = json_decode($r[2], true); return $r; }
-function lieu(array $r): string { return $r[1]['location'][0] ?? ''; }
-/** État du jour tel que la page le donne au téléphone (attribut data-etat). */
-function etat_page(string $html): ?array
+function place(array $r): string { return $r[1]['location'][0] ?? ''; }
+/** Day state as the page hands it to the phone (data-etat attribute). */
+function page_state(string $html): ?array
 {
     if (!preg_match('~data-etat="([^"]*)"~', $html, $m)) return null;
     return json_decode(html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), true);
 }
 function e_html(string $s): string { return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function uuid(): string { $h = bin2hex(random_bytes(16)); return substr($h, 0, 8) . '-' . substr($h, 8, 4) . '-4' . substr($h, 13, 3) . '-8' . substr($h, 17, 3) . '-' . substr($h, 20, 12); }
-function connexion(): void
+function db_connection(): void
 {
     global $cookie;
     $cookie = '';
     $r = post('/connexion', ['nom' => 'essai', 'mdp' => 'mot-de-passe-essai']);
-    if ($r[0] !== 302 || lieu($r) !== '/') throw new RuntimeException('connexion impossible : ' . $r[0] . ' ' . lieu($r));
+    if ($r[0] !== 302 || place($r) !== '/') throw new RuntimeException('connexion impossible : ' . $r[0] . ' ' . place($r));
 }
-/** Démarre le suivi à une date (route du jour 1). */
-function jour1(string $jour): void
+/** Start tracking at a date (day 1 route). */
+function day1(string $jour): void
 {
     $r = post('/premiere', ['jour' => $jour]);
     if ($r[0] !== 302) throw new RuntimeException('jour 1 refusé : ' . $r[0]);
 }
-function fumer(int $ts, int $n = 1): void
+function smoke(int $ts, int $n = 1): void
 {
     $evs = [];
     for ($i = 0; $i < $n; $i++) $evs[] = ['type' => 'cigarette', 'uuid' => uuid(), 'ts' => ($ts + $i) * 1000];
@@ -107,8 +107,8 @@ function fumer(int $ts, int $n = 1): void
     if ($r[0] !== 200) throw new RuntimeException('événements refusés : ' . $r[0] . ' ' . $r[2]);
 }
 
-/* ---------- Serveur ---------- */
-$bd = refaire_base();
+/* ---------- Server ---------- */
+$bd = rebuild_database();
 $journal = tempnam(sys_get_temp_dir(), 'pp-e2e');
 $srv = proc_open(['php', '-S', '127.0.0.1:' . PORT, '-t', "$racine/public", "$racine/tests/e2e/routeur.php"], [0 => ['pipe', 'r'], 1 => ['file', $journal, 'a'], 2 => ['file', $journal, 'a']], $tuyaux);
 for ($i = 0; $i < 50; $i++) { usleep(100000); if (@fsockopen('127.0.0.1', PORT)) break; }
@@ -116,7 +116,7 @@ for ($i = 0; $i < 50; $i++) { usleep(100000); if (@fsockopen('127.0.0.1', PORT))
 try {
     require __DIR__ . '/e2e/scenarios.php';
 } catch (Throwable $ex) {
-    verifie('scénario interrompu : ' . $ex->getMessage() . ' (' . basename($ex->getFile()) . ':' . $ex->getLine() . ')', false);
+    check('scénario interrompu : ' . $ex->getMessage() . ' (' . basename($ex->getFile()) . ':' . $ex->getLine() . ')', false);
 } finally {
     proc_terminate($srv);
     proc_close($srv);

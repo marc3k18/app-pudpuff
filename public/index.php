@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/* ================= Santé (Uptime Kuma) : avant tout, sans session ni cookie ================= */
+/* ================= Health check (uptime monitor): first, without session or cookie ================= */
 $chemin = rtrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/') ?: '/';
 if ($chemin === '/sante') {
     header('Content-Type: text/plain; charset=utf-8');
@@ -28,27 +28,27 @@ require __DIR__ . '/../src/push.php';
 $methodeHttp = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $post = $methodeHttp === 'POST';
 
-/* Fichiers publics : manifeste et icônes (sans session) */
+/* Public files: manifest and icons (no session) */
 require __DIR__ . '/../src/routes/publics.php';
 
-demarrer_session();
-if ($post) verifier_origine();
+start_session();
+if ($post) check_origin();
 
-/* Connexion, lien d'accès, déconnexion */
+/* Sign-in, access link, sign-out */
 require __DIR__ . '/../src/routes/connexion.php';
 
-/* ================= Tout le reste exige une connexion ================= */
-if (!compte()) {
+/* ================= Everything else requires a session ================= */
+if (!account()) {
     if (str_starts_with($chemin, '/api/')) json_out(['erreur' => 'Connexion requise.', 'connexion' => true], 401);
     redirect('/connexion');
 }
 
-/* Première connexion : le jour 1 est demandé (plan, décision 14) */
-if (date_depart() === '' && $chemin !== '/premiere') {
+/* First sign-in: day 1 is asked */
+if (start_date() === '' && $chemin !== '/premiere') {
     if (str_starts_with($chemin, '/api/')) json_out(['erreur' => 'Choisis d\'abord ton jour 1.', 'premiere' => true], 409);
     redirect('/premiere');
 }
-if (date_depart() !== '') assurer_plan();
+if (start_date() !== '') ensure_plan();
 
 require __DIR__ . '/../src/routes/jour.php';
 require __DIR__ . '/../src/routes/suivi.php';

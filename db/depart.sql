@@ -1,5 +1,5 @@
--- Valeurs de départ de Pu d'Puff! (plan, sections 0, 6.3, 7, 8, 9, 10 et 13). Toutes modifiables dans l'Administration.
--- Appliqué une seule fois après db/schema.sql, en root : mariadb pudpuff < db/depart.sql
+-- Pu d'Puff! default values. All of them can be changed in the admin. The content is in French (UI language).
+-- Applied once after db/schema.sql, as root: mariadb pudpuff < db/depart.sql
 SET NAMES utf8mb4;
 
 INSERT IGNORE INTO reglages (cle, valeur) VALUES
@@ -99,7 +99,7 @@ SELECT * FROM (
  SELECT 'soir', 'Repose-toi bien, demain on continue.') d
 WHERE NOT EXISTS (SELECT 1 FROM phrases);
 
--- Fiches « Les aides pour arrêter » (R19), insérées inactives : voir db/migrations/007_fiches_info.sql pour les sources.
+-- "Les aides pour arrêter" cards (R19), inserted inactive: see db/migrations/007_fiches_info.sql for the sources.
 INSERT INTO fiches_info (titre, texte, source_nom, source_url, ordre, actif)
 SELECT * FROM (
  SELECT 'Les produits qui remplacent la nicotine' AS ti,
@@ -119,7 +119,7 @@ SELECT * FROM (
   'Gouvernement du Québec', 'https://www.quebec.ca/sante/conseils-et-prevention/saines-habitudes-de-vie/mode-de-vie-sans-tabac/avantages-de-l-abandon-du-tabagisme-pour-la-sante', 5, 0
 ) f WHERE NOT EXISTS (SELECT 1 FROM fiches_info);
 
--- Cases de préparation à l'arrêt (R21)
+-- Quit preparation checkboxes (R21)
 INSERT INTO preparation_arret (texte, ordre)
 SELECT * FROM (SELECT 'Prévenir quelqu''un de confiance' AS t, 1 AS o UNION ALL
                SELECT 'Appeler la ligne J''ARRÊTE', 2 UNION ALL
@@ -127,7 +127,7 @@ SELECT * FROM (SELECT 'Prévenir quelqu''un de confiance' AS t, 1 AS o UNION ALL
                SELECT 'Choisir quoi faire à la place des 3 cigarettes les plus dures', 4) p
 WHERE NOT EXISTS (SELECT 1 FROM preparation_arret);
 
--- Ressources vérifiées le 2026-11-26 (R23) : voir db/migrations/010_ressources_cat.sql
+-- Resources checked on 2026-11-26 (R23): see db/migrations/010_ressources_cat.sql
 INSERT INTO ressources (nom, telephone, url, details, ordre)
 SELECT 'Centres d''abandon du tabagisme (CAT)', '450 271-7620', 'https://www.quebecsanstabac.ca/jarrete/aide-personne',
        'Un spécialiste en personne, sur rendez-vous. Le plus proche de L''Assomption : CLSC Meilleur, 193, boulevard Lacombe, Repentigny. Ailleurs dans Lanaudière : 579 593-4815.', 2
@@ -137,7 +137,7 @@ SELECT 'Cesser en toute confiance (Santé Canada)', NULL, 'https://www.canada.ca
        'Les raisons d''arrêter, des objectifs à ta mesure et l''aide offerte près de chez toi.', 5
 WHERE NOT EXISTS (SELECT 1 FROM ressources WHERE url = 'https://www.canada.ca/fr/sante-canada/services/tabagisme-et-tabac/cesser-fumer.html');
 
--- Nouvelles petites victoires (R26)
+-- New small wins (R26)
 INSERT INTO badges (type, nom, description, seuil, ordre)
 SELECT 'serie', 'Première journée dans l''objectif', 'Une première journée à l''objectif ou en dessous.', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM badges WHERE type = 'serie' AND seuil = 1);

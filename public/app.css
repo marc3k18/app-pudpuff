@@ -1,11 +1,11 @@
-/* Pu d'Puff! : identité tirée du logo de Marc (nuit, rouge d'interdiction, orange du filtre, papier crème).
-   Rouge : la barre oblique du compteur et les suppressions seulement. Dépassement : ambre hachuré (R29).
-   Une seule famille : Bricolage Grotesque (OFL), variable en graisse, largeur et taille optique.
-   L'audace est concentrée sur le compteur (la barre oblique rouge de l'interdiction) et la rangée de cigarettes. */
+/* Pu d'Puff! identity, taken from the logo (night, prohibition red, filter orange, cream paper).
+   Red: only the counter's slash and deletions. Over the target: hatched amber (R29).
+   A single family: Bricolage Grotesque (OFL), variable in weight, width and optical size.
+   The boldness is focused on the counter (the red prohibition slash) and the row of cigarettes. */
 
 @font-face {
   font-family: "Bricolage";
-  /* R36 : WOFF2 réduit aux caractères latins (pyftsubset, axes variables gardés). Licence : docs/police-OFL.txt */
+  /* R36: WOFF2 subset to Latin characters (pyftsubset, variable axes kept). License: docs/font-OFL.txt */
   src: url("/bricolage.woff2") format("woff2");
   font-weight: 200 800;
   font-stretch: 75% 100%;
@@ -26,18 +26,18 @@
   --papier: #f4f0e2;
   --trait: #3a3338;
   --ok: #7fbf6a;
-  /* R34 : couleurs de texte dédiées (contrastes calculés, voir le rapport) */
+  /* R34: dedicated text colours (contrast ratios computed) */
   --lien: #e8901f;
   --alerte-texte: #ff6b6e;
   --bouton: #e8901f;
-  /* R29 : le dépassement en ambre, avec hachures; le rouge reste pour la barre oblique et les suppressions */
+  /* R29: over the target in amber, with hatching; red stays for the slash and deletions */
   --depasse: #f2c14e;
   --depasse-trait: #8a5a00;
   --rayon: 14px;
   --nav-h: 64px;
 }
-/* R37 : thème clair. Le même bloc sert au thème forcé (data-theme="clair") et au mode automatique quand le
-   téléphone est en clair. Les deux copies doivent rester identiques : tests/run.php le vérifie. */
+/* R37: light theme. The same block serves the forced theme (data-theme="clair") and the automatic mode when the
+   phone is in light mode. Both copies must stay identical: tests/run.php checks it. */
 :root[data-theme="clair"] {
   color-scheme: light;
     --fond: #f4f0e2;
@@ -107,7 +107,7 @@ small, .petit { color: var(--texte-2); font-size: .9rem; }
 .neg { color: var(--alerte-texte); }
 :focus-visible { outline: 3px solid var(--filtre); outline-offset: 2px; border-radius: 6px; }
 
-/* ---------- En-tête et navigation ---------- */
+/* ---------- Header and navigation ---------- */
 .haut {
   display: flex; align-items: center; justify-content: space-between;
   padding: calc(.6rem + env(safe-area-inset-top)) 1rem .6rem;
@@ -118,7 +118,7 @@ small, .petit { color: var(--texte-2); font-size: .9rem; }
 .hors-ligne { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; color: var(--lien); border: 1px solid var(--lien); padding: .15rem .55rem; border-radius: 999px; }
 .outils { display: flex; align-items: center; gap: .6rem; }
 
-/* R60 : menu du compte (initiale), repris du style de Tchin */
+/* R60: account menu (initial) */
 .menu-compte { position: relative; }
 .menu-compte summary { display: flex; align-items: center; gap: .25rem; list-style: none; cursor: pointer; padding: 2px; border-radius: 999px; }
 .menu-compte summary::-webkit-details-marker { display: none; }
@@ -137,14 +137,14 @@ small, .petit { color: var(--texte-2); font-size: .9rem; }
 .menu-compte .dd form > button small { font-size: .78rem; }
 .menu-compte .dd .carte { margin: .4rem .2rem .2rem; }
 
-/* R60 : titres de section avec icône */
+/* R60: section titles with an icon */
 .t-ic { display: flex; align-items: center; gap: .5rem; }
 .t-ic .ic { color: var(--filtre); flex: none; }
 .btn .ic { flex: none; }
 
 main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 
-/* R61 : onglets en haut, sous le logo, comme Tchin; l'onglet actif est souligné */
+/* R61: tabs at the top, under the logo; the active tab is underlined */
 .nav {
   display: grid; grid-template-columns: repeat(4, 1fr);
   max-width: 36rem; margin: 0 auto .5rem; padding: 0 .5rem;
@@ -155,7 +155,7 @@ main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 .nav a[aria-current="page"] .ic { color: var(--filtre); }
 .nav a[aria-current="page"] .ic { stroke-width: 2.4; }
 
-/* ---------- Blocs ---------- */
+/* ---------- Blocks ---------- */
 .bloc { padding: 1.25rem 0; border-top: 1px solid var(--trait); }
 .bloc:first-child, .flash + .bloc { border-top: 0; }
 .carte { background: var(--fond-2); border-left: 4px solid var(--filtre); border-radius: 0 var(--rayon) var(--rayon) 0; padding: 1rem; margin: .75rem 0; }
@@ -163,7 +163,7 @@ main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 .flash { background: var(--fond-3); border-radius: var(--rayon); padding: .7rem 1rem; margin: .75rem 0; }
 .erreur { color: var(--alerte-texte); font-weight: 600; }
 
-/* ---------- Compteur : le moment fort ---------- */
+/* ---------- Counter: the centrepiece ---------- */
 .jour { padding-bottom: 6.5rem; }
 .compteur { text-align: center; padding: .5rem 0 1rem; }
 .compteur .date { color: var(--texte-2); margin: 0; font-stretch: 90%; }
@@ -194,7 +194,7 @@ main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 .c-grain { stroke: var(--filtre-fonce); stroke-width: 1.4; }
 .c-cendre { fill: var(--cendre); }
 .c-filtre-f { fill: var(--cendre); opacity: .55; }
-/* R29 : dépassement en ambre hachuré (le motif porte l'information, pas la couleur seule) */
+/* R29: over the target in hatched amber (the pattern carries the information, not the colour alone) */
 .c-trop { fill: url(#hachures); }
 .h-fond { fill: var(--depasse); }
 .h-trait { fill: var(--depasse-trait); }
@@ -213,7 +213,7 @@ main { max-width: 36rem; margin: 0 auto; padding: 0 1rem 1.5rem; }
 .moments span { background: var(--fond-2); border-radius: 999px; padding: .25rem .7rem; font-size: .9rem; }
 .moments span.fini { text-decoration: line-through; color: var(--texte-2); }
 
-/* R33 : deux jauges compactes côte à côte (semaine, cartouche). Sobres : le compteur reste le moment fort. */
+/* R33: two compact gauges side by side (week, carton). Understated: the counter stays the centrepiece. */
 .jauges { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding: .9rem 0; border-top: 1px solid var(--trait); align-items: start; }
 .jauge p { margin: 0; }
 .jauge summary { list-style: none; cursor: pointer; }
@@ -233,7 +233,7 @@ meter::-webkit-meter-even-less-good-value { background: var(--depasse); border-r
 .argent div span { display: block; color: var(--texte-2); font-size: .88rem; }
 .argent div strong { font-size: 1.35rem; font-stretch: 85%; font-variant-numeric: tabular-nums; }
 
-/* ---------- Actions : à portée de pouce. En fixe, les deux gestes fréquents sur une rangée (R33, moins de 170 px avec la barre du bas) ---------- */
+/* ---------- Actions: within thumb reach. Fixed, the two frequent actions on one row (R33, under 170 px with the bottom bar) ---------- */
 .actions {
   position: fixed; z-index: 15; left: 0; right: 0;
   bottom: 0;
@@ -269,7 +269,7 @@ meter::-webkit-meter-even-less-good-value { background: var(--depasse); border-r
 .lien { background: none; border: 0; color: var(--texte-2); padding: .5rem .2rem; display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
 .lien.danger { color: var(--alerte-texte); }
 
-/* ---------- Formulaires ---------- */
+/* ---------- Forms ---------- */
 .form { display: grid; gap: .8rem; margin: .5rem 0 1rem; }
 .form.rangee, .rangee { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
 .form-ligne { display: inline-flex; gap: .3rem; align-items: center; margin: 0; }
@@ -280,7 +280,7 @@ input, select, textarea {
   border: 1px solid var(--trait); border-radius: 10px; padding: .6rem .75rem; min-height: 46px; width: 100%;
 }
 .form-ligne input { width: auto; }
-/* R34 : contour de focus visible au clavier sur chaque champ (3 px), en plus de la bordure */
+/* R34: keyboard focus outline visible on every field (3 px), on top of the border */
 input:focus, select:focus { border-color: var(--filtre); }
 input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px solid var(--lien); outline-offset: 2px; }
 .case { display: flex; gap: .6rem; align-items: center; min-height: 44px; }
@@ -294,7 +294,7 @@ legend { font-weight: 700; margin-bottom: .5rem; font-size: 1.1rem; }
 .puce-radio input:checked + span { border-color: var(--filtre); background: var(--fond-2); }
 .puce-radio input:focus-visible + span { outline: 3px solid var(--filtre); outline-offset: 2px; }
 
-/* ---------- Listes, tableaux, graphiques ---------- */
+/* ---------- Lists, tables, charts ---------- */
 .tableau { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .tableau th, .tableau td { text-align: left; padding: .45rem .3rem; border-bottom: 1px solid var(--trait); }
 .tableau th { color: var(--texte-2); font-weight: 500; font-size: .9rem; }
@@ -318,7 +318,7 @@ legend { font-weight: 700; margin-bottom: .5rem; font-size: 1.1rem; }
 .chiffres-cles { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 1.5rem; margin: 1rem 0 0; }
 .chiffres-cles dt { color: var(--texte-2); font-size: .9rem; }
 .chiffres-cles dd { margin: 0; font-size: 1.6rem; font-weight: 780; font-stretch: 80%; font-variant-numeric: tabular-nums; }
-/* La précision sous un chiffre clé reste en petit (essai dans Chrome : elle prenait la taille du chiffre) */
+/* The detail under a key number stays small (tested in Chrome: it used to take the number's size) */
 .chiffres-cles dd.petit { font-size: .85rem; font-weight: 400; font-stretch: 100%; color: var(--texte-2); }
 .graph { width: 100%; height: auto; display: block; }
 .graph .b { fill: var(--filtre); }
@@ -347,7 +347,7 @@ progress { width: 100%; height: 10px; accent-color: var(--filtre); }
 .element { border-bottom: 1px solid var(--trait); padding: .4rem 0; }
 .element summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 
-/* ---------- Feuilles (dialogues) ---------- */
+/* ---------- Sheets (dialogs) ---------- */
 dialog.feuille {
   width: 100%; max-width: 36rem; margin: auto auto 0; border: 0;
   border-radius: 22px 22px 0 0; background: var(--fond-2); color: var(--texte);
@@ -359,14 +359,14 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .puces { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 1rem; }
 .puces button { font: inherit; min-height: 48px; padding: .5rem 1rem; border-radius: 999px; border: 1px solid var(--trait); background: var(--fond); color: var(--texte); cursor: pointer; }
 .puces button.epuise { color: var(--texte-2); border-style: dashed; }
-/* Puces du déclencheur sous le message (R31) : pas de fenêtre, le compteur reste visible */
+/* Trigger chips under the message (R31): no dialog, the counter stays visible */
 .quoi { text-align: center; margin: -.2rem 0 1rem; }
 .quoi p { margin: 0; color: var(--texte-2); font-size: .92rem; }
 .quoi .puces { justify-content: center; margin: .4rem 0 0; }
 .minuteur { font-size: 4.5rem; font-weight: 800; font-stretch: 75%; text-align: center; margin: .5rem 0; font-variant-numeric: tabular-nums; }
 .truc { text-align: center; font-size: 1.1rem; min-height: 3em; }
 
-/* ---------- Connexion ---------- */
+/* ---------- Sign-in ---------- */
 .page-connexion { padding-bottom: 0; }
 .accueil-connexion { display: grid; gap: .8rem; justify-items: center; text-align: center; padding-top: 2.5rem; }
 .accueil-connexion .form { width: 100%; text-align: left; }
@@ -380,24 +380,24 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
   .rangee-cigs svg { width: 15px; height: 60px; }
 }
 
-/* ---------- Bandeau d'état (R03, R11) : au-dessus des actions, à portée de pouce ---------- */
+/* ---------- Status banner (R03, R11): above the actions, within thumb reach ---------- */
 .bandeau { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 0; max-height: 0; overflow: hidden; margin-bottom: 0; border-radius: var(--rayon); background: var(--fond-3); padding: 0 1rem; transition: max-height .2s ease-out; }
 .bandeau.visible { max-height: 6rem; padding: .35rem .5rem .35rem 1rem; margin-bottom: .5rem; }
 .bandeau .lien { color: var(--texte); font-weight: 700; }
 
-/* ---------- Historique du jour (R02) : replié, une ligne par cigarette ---------- */
+/* ---------- Day history (R02): collapsed, one line per cigarette ---------- */
 .historique summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--texte-2); }
 .historique ul { list-style: none; padding: 0; margin: 0 0 .5rem; }
 .historique li { display: grid; grid-template-columns: 4.5rem 1fr auto; align-items: center; gap: .5rem; border-bottom: 1px solid var(--trait); }
 .historique li strong { font-variant-numeric: tabular-nums; }
 
-/* ---------- Baisser ou remonter d'une (R05) : confirmation en deux temps ---------- */
+/* ---------- Go down or back up by one (R05): two step confirmation ---------- */
 .ajuster { display: grid; gap: .5rem; margin-top: .8rem; }
 .ajuster summary { list-style: none; cursor: pointer; }
 .ajuster summary::-webkit-details-marker { display: none; }
 .ajuster details[open] summary { opacity: .7; }
 
-/* ---------- Tendances (R06) ---------- */
+/* ---------- Trends (R06) ---------- */
 .onglets { display: flex; gap: .4rem; margin: 0 0 .8rem; }
 .onglets a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .9rem; border-radius: 999px; border: 1px solid var(--trait); color: var(--texte); text-decoration: none; }
 .onglets a[aria-current="true"] { border-color: var(--filtre); background: var(--fond-2); font-weight: 700; }
@@ -405,7 +405,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .l-moy::before { background: var(--texte); height: 2px !important; vertical-align: 3px !important; }
 .tableau tr.leger td { font-weight: 750; }
 
-/* ---------- Courbes d'argent (R16) ---------- */
+/* ---------- Money charts (R16) ---------- */
 .courbes polyline { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
 .courbes .c-dep { stroke: var(--filtre); }
 .courbes .c-ref { stroke: var(--texte-2); stroke-dasharray: 5 4; }
@@ -414,7 +414,7 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .l-c-dep::before { background: var(--filtre); }
 .l-c-ref::before { border: 1.5px dashed var(--texte-2); }
 
-/* ---------- Parcours (R18) : familles repliées ---------- */
+/* ---------- Quit path (R18): collapsed families ---------- */
 .famille { border-top: 1px solid var(--trait); }
 .famille summary { cursor: pointer; display: grid; gap: .1rem; padding: .8rem 0; min-height: 44px; }
 .famille summary small { font-weight: 400; }
@@ -432,23 +432,23 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
 .reflexion summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: .4rem; }
 .puces .puce { font: inherit; min-height: 44px; padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--trait); background: var(--fond); color: var(--texte); cursor: pointer; }
 
-/* ---------- Graphiques lisibles au doigt (R35) ---------- */
+/* ---------- Finger friendly charts (R35) ---------- */
 .graphique { margin: 0; }
 .graph .zone { fill: transparent; cursor: pointer; }
-/* Le toucher passe à travers les barres et les lignes jusqu'à la zone de la colonne (essai dans Chrome : sans ça, toucher la barre elle-même ne faisait rien) */
+/* Taps go through the bars and lines to the column area (tested in Chrome: without this, tapping the bar itself did nothing) */
 .graph .b, .graph .b-trop, .graph .lim, .graph .moy, .graph text { pointer-events: none; }
 .graph .zone.choisie { fill: var(--fond-3); }
 .graph .axe { stroke: var(--trait); stroke-width: 1; }
 .graph-valeur { min-height: 1.5em; margin: .2rem 0 0; font-variant-numeric: tabular-nums; }
 
-/* ---------- Raccourci « J'en ai fumé une » (R38) ---------- */
+/* ---------- "J'en ai fumé une" shortcut (R38) ---------- */
 .btn-fume.evidence { outline: 4px solid var(--lien); outline-offset: 3px; }
 
-/* ---------- Administration : réglages avancés repliés (R50) ---------- */
+/* ---------- Admin: advanced settings collapsed (R50) ---------- */
 .avances { margin: 1rem 0; }
 .avances > summary { cursor: pointer; padding: .8rem 1rem; border: 1px solid var(--trait); border-radius: var(--rayon); font-weight: 600; }
 .avances[open] > summary { margin-bottom: .5rem; }
 
-/* ---------- Supprimer en deux gestes (R39) ---------- */
+/* ---------- Delete in two steps (R39) ---------- */
 .supprimer { margin-top: .5rem; }
 .supprimer > summary { cursor: pointer; color: var(--alerte-texte); font-weight: 600; }

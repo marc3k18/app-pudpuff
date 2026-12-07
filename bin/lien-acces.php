@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 /*
- * Produit un lien d'accès à usage unique, valide 24 heures (plan 11.3).
- * Sert à créer le compte la première fois, puis au dépannage si les accès sont perdus.
- * Le lien est affiché une seule fois ici; seul son hachage est gardé dans la base. Il n'est écrit dans aucun journal.
- * Usage (root ou usager pudpuff) : php /var/www/pudpuff/bin/lien-acces.php
+ * Print a one-time access link, valid 24 hours.
+ * Used to create the account the first time, then to recover access if it is lost.
+ * The link is shown only once here; only its hash is kept in the database. It is never written to any log.
+ * Usage (root or the app user): php bin/lien-acces.php
  */
 if (PHP_SAPI !== 'cli') exit(1);
 if (in_array($argv[1] ?? '', ['-h', '--help'], true)) {

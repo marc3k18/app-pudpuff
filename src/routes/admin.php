@@ -1,12 +1,12 @@
 <?php
 declare(strict_types=1);
-// Administration (plan 10) : tous les réglages, les listes, les corrections, l'export et la remise à zéro.
+// Admin: every setting, the lists, corrections, export and reset.
 
-/** Définition des réglages simples : clé => [libellé, groupe, type, min, max]. Les valeurs sont dans la table reglages. */
-// R60 : icône de chaque groupe de réglages (même style que les titres du reste de l'appli)
-const ICONES_GROUPES = ['Cigarettes' => 'cartouche', 'Plan' => 'plan', 'Saisie' => 'crayon', 'Notifications' => 'cloche', 'Affichage' => 'contraste', 'Journée' => 'horloge', 'Statistiques' => 'progres', 'Sécurité' => 'cle'];
+/** Simple settings: key => [label, group, type, min, max]. Values live in the reglages table. */
+// R60: icon of each settings group (same style as the titles in the rest of the app)
+const ICON_GROUPS = ['Cigarettes' => 'cartouche', 'Plan' => 'plan', 'Saisie' => 'crayon', 'Notifications' => 'cloche', 'Affichage' => 'contraste', 'Journée' => 'horloge', 'Statistiques' => 'progres', 'Sécurité' => 'cle'];
 
-const REGLAGES_DEFS = [
+const SETTING_DEFS = [
     'marque' => ['Marque', 'Cigarettes', 'texte', 0, 60],
     'reference' => ['Consommation de référence (par jour)', 'Cigarettes', 'int', 1, 80],
     'nb_cartouche' => ['Nombre par cartouche', 'Cigarettes', 'int', 1, 1000],
@@ -42,16 +42,16 @@ const REGLAGES_DEFS = [
     'theme' => ['Thème', 'Affichage', 'theme', 0, 0],
 ];
 
-/** R37 : choix du thème. auto suit le téléphone. */
+/** R37: theme choice. auto follows the phone. */
 const THEMES = ['auto' => 'Automatique (comme le téléphone)', 'sombre' => 'Sombre', 'clair' => 'Clair'];
 
 /**
- * Listes modifiables : table => [titre, colonnes [nom => [libellé, type, maximum]]].
- * Types : texte, int, bool, url, contexte, typebadge, prix, declencheur, seuil.
- * R40 : le maximum suit la colonne de la base (longueur du VARCHAR, 65 535 pour SMALLINT UNSIGNED, 32 767 pour ordre,
- * 5 pour la difficulté). Une valeur hors borne donne un message clair au lieu d'une erreur 500.
+ * Editable lists: table => [title, columns [name => [label, type, maximum]]].
+ * Types: texte, int, bool, url, contexte, typebadge, prix, declencheur, seuil.
+ * R40: the maximum follows the database column (VARCHAR length, 65 535 for SMALLINT UNSIGNED, 32 767 for ordre,
+ * 5 for difficulty). An out of bounds value gives a clear message instead of a 500 error.
  */
-const LISTES = [
+const LISTS = [
     'declencheurs' => ['Déclencheurs', ['nom' => ['Nom', 'texte', 60], 'ordre' => ['Ordre', 'int', 32767], 'actif' => ['Actif', 'bool'], 'plan' => ['Plan « quand, alors »', 'texte', 200]]],
     'moments' => ['Moments (méthode F)', ['nom' => ['Nom', 'texte', 60], 'quantite' => ['Quantité par jour', 'int', 65535], 'difficulte' => ['Difficulté (1 à 5)', 'int', 5], 'ordre' => ['Ordre', 'int', 32767], 'declencheur_id' => ['Déclencheur lié', 'declencheur'], 'actif' => ['Actif', 'bool']]],
     'formats_achat' => ['Formats d\'achat', ['nom' => ['Nom', 'texte', 60], 'nb_cigs' => ['Cigarettes', 'int', 65535], 'prix_cents' => ['Prix habituel ($)', 'prix'], 'ouvre_decompte' => ['Ouvre un décompte', 'bool'], 'ordre' => ['Ordre', 'int', 32767], 'actif' => ['Actif', 'bool']]],
@@ -64,75 +64,75 @@ const LISTES = [
     'ressources' => ['Ressources d\'aide', ['nom' => ['Nom', 'texte', 100], 'telephone' => ['Téléphone', 'texte', 30], 'url' => ['Site', 'url'], 'details' => ['Détails', 'texte', 400], 'ordre' => ['Ordre', 'int', 32767]]],
 ];
 
-const CONTEXTES_PHRASES = ['sous' => 'Sous l\'objectif', 'pile' => 'Pile sur l\'objectif', 'depassement' => 'Dépassement', 'envie' => 'Envie résistée', 'palier' => 'Nouveau palier', 'serie' => 'Série de jours réussis', 'cartouche' => 'Cartouche qui dépasse la cible', 'matin' => 'Matin', 'soir' => 'Soir'];
-const TYPES_BADGES = ['serie' => 'Jours de suite dans l\'objectif', 'cartouche' => 'Cartouche qui dure', 'sauve' => 'Économie par rapport à avant', 'palier' => 'Premier palier plus bas', 'zero' => 'Premier jour sans cigarette', 'baisse' => 'Première baisse (seuil en %)', 'periode' => 'Cartouche qui se rend à la cible'];
+const SENTENCE_CONTEXTS = ['sous' => 'Sous l\'objectif', 'pile' => 'Pile sur l\'objectif', 'depassement' => 'Dépassement', 'envie' => 'Envie résistée', 'palier' => 'Nouveau palier', 'serie' => 'Série de jours réussis', 'cartouche' => 'Cartouche qui dépasse la cible', 'matin' => 'Matin', 'soir' => 'Soir'];
+const BADGE_TYPES = ['serie' => 'Jours de suite dans l\'objectif', 'cartouche' => 'Cartouche qui dure', 'sauve' => 'Économie par rapport à avant', 'palier' => 'Premier palier plus bas', 'zero' => 'Premier jour sans cigarette', 'baisse' => 'Première baisse (seuil en %)', 'periode' => 'Cartouche qui se rend à la cible'];
 
-function valeur_liste(string $type, mixed $v, ?int $max = null, string $typebadge = ''): mixed
+function list_value(string $type, mixed $v, ?int $max = null, string $typebadge = ''): mixed
 {
     $v = is_string($v) ? trim($v) : $v;
     return match ($type) {
         'int' => is_numeric($v) ? max(0, min($max ?? 1000000, (int)$v)) : 0,
-        // R40 : seuil d'un badge d'économie lu en dollars (converti une seule fois, ici)
-        'seuil' => $typebadge === 'sauve' ? (is_int($c = prix_en_cents($v)) ? $c : 0) : (is_numeric($v) ? max(0, min($max ?? 1000000, (int)$v)) : 0),
+        // R40: threshold of a savings badge typed in dollars (converted once, here)
+        'seuil' => $typebadge === 'sauve' ? (is_int($c = price_in_cents($v)) ? $c : 0) : (is_numeric($v) ? max(0, min($max ?? 1000000, (int)$v)) : 0),
         'bool' => $v === '1' ? 1 : 0,
-        'prix' => ($c = prix_en_cents($v)) === false ? null : $c,
+        'prix' => ($c = price_in_cents($v)) === false ? null : $c,
         'url' => ($v !== '' && preg_match('~^https://[^\s<>"]{3,290}$~', (string)$v)) ? (string)$v : null,
-        'contexte' => isset(CONTEXTES_PHRASES[$v]) ? $v : 'sous',
-        'typebadge' => isset(TYPES_BADGES[$v]) ? $v : 'serie',
+        'contexte' => isset(SENTENCE_CONTEXTS[$v]) ? $v : 'sous',
+        'typebadge' => isset(BADGE_TYPES[$v]) ? $v : 'serie',
         'declencheur' => is_numeric($v) && (int)$v > 0 ? (int)$v : null,
         default => mb_substr((string)$v, 0, $max ?? 400),
     };
 }
 
-function champ_liste(string $nom, string $type, mixed $val, string $libelle, ?int $max = null, string $typebadge = ''): string
+function list_field(string $nom, string $type, mixed $val, string $libelle, ?int $max = null, string $typebadge = ''): string
 {
     $v = (string)($val ?? '');
     return match ($type) {
         'seuil' => $typebadge === 'sauve'
-            ? champ($nom, 'Seuil ($)', $v === '' ? '' : number_format((int)$v / 100, 2, ',', ''), 'text', ['inputmode' => 'decimal'])
-            : champ($nom, $libelle, $v, 'text', ['inputmode' => 'decimal']),
-        'bool' => case_a_cocher($nom, $libelle, $v === '1'),
-        'int' => champ($nom, $libelle, $v, 'number', ['min' => '0'] + ($max !== null ? ['max' => (string)$max] : [])),
-        'prix' => champ($nom, $libelle, $v === '' ? '' : number_format((int)$v / 100, 2, ',', ''), 'text', ['inputmode' => 'decimal']),
-        'url' => champ($nom, $libelle, $v, 'url'),
-        'contexte' => choix($nom, $libelle, CONTEXTES_PHRASES, $v),
-        'typebadge' => choix($nom, $libelle, TYPES_BADGES, $v),
-        'declencheur' => choix($nom, $libelle, ['' => 'Aucun'] + array_column(q('SELECT id, nom FROM declencheurs ORDER BY ordre, id')->fetchAll(), 'nom', 'id'), $v),
-        default => champ($nom, $libelle, $v, 'text', $max !== null ? ['maxlength' => (string)$max] : []),
+            ? field($nom, 'Seuil ($)', $v === '' ? '' : number_format((int)$v / 100, 2, ',', ''), 'text', ['inputmode' => 'decimal'])
+            : field($nom, $libelle, $v, 'text', ['inputmode' => 'decimal']),
+        'bool' => checkbox($nom, $libelle, $v === '1'),
+        'int' => field($nom, $libelle, $v, 'number', ['min' => '0'] + ($max !== null ? ['max' => (string)$max] : [])),
+        'prix' => field($nom, $libelle, $v === '' ? '' : number_format((int)$v / 100, 2, ',', ''), 'text', ['inputmode' => 'decimal']),
+        'url' => field($nom, $libelle, $v, 'url'),
+        'contexte' => choice($nom, $libelle, SENTENCE_CONTEXTS, $v),
+        'typebadge' => choice($nom, $libelle, BADGE_TYPES, $v),
+        'declencheur' => choice($nom, $libelle, ['' => 'Aucun'] + array_column(q('SELECT id, nom FROM declencheurs ORDER BY ordre, id')->fetchAll(), 'nom', 'id'), $v),
+        default => field($nom, $libelle, $v, 'text', $max !== null ? ['maxlength' => (string)$max] : []),
     };
 }
 
-/* ---------- R39 : un élément déjà utilisé ne se supprime pas ---------- */
+/* ---------- R39: an item already in use cannot be deleted ---------- */
 
-/** Endroits où un élément de liste est référencé : table => [[table, colonne], ...]. */
-const REFERENCES_LISTES = [
+/** Where a list item is referenced: table => [[table, column], ...]. */
+const LIST_REFERENCES = [
     'declencheurs' => [['cigarettes', 'declencheur_id'], ['moments', 'declencheur_id'], ['ecarts', 'declencheur_id']],
     'moments' => [['cigarettes', 'moment_id']],
 ];
 
-function element_utilise(string $table, int $id): bool
+function item_in_use(string $table, int $id): bool
 {
-    foreach (REFERENCES_LISTES[$table] ?? [] as [$t, $c]) {
+    foreach (LIST_REFERENCES[$table] ?? [] as [$t, $c]) {
         if (q('SELECT EXISTS (SELECT 1 FROM ' . $t . ' WHERE ' . $c . ' = ?)', [$id])->fetchColumn()) return true;
     }
     return false;
 }
 
-/* ---------- R50 : réglages avancés repliés ---------- */
+/* ---------- R50: advanced settings collapsed ---------- */
 
-/** Ancre d'un groupe de réglages (« Sécurité » donne « g-securite »). */
-function ancre_groupe(string $g): string
+/** Anchor of a settings group ("Sécurité" gives "g-securite"). */
+function group_anchor(string $g): string
 {
     return 'g-' . strtolower(strtr($g, ['é' => 'e', 'è' => 'e', ' ' => '-']));
 }
 
-/** Groupes repliés sous « Réglages avancés ». */
-const GROUPES_AVANCES = ['g-journee', 'g-statistiques', 'g-securite', 'g-logo', 'g-donnees'];
+/** Groups collapsed under "Réglages avancés" (advanced settings). */
+const ADVANCED_GROUPS = ['g-journee', 'g-statistiques', 'g-securite', 'g-logo', 'g-donnees'];
 
-/** Retour à un groupe de l'Administration après un enregistrement; le bloc avancé s'ouvre s'il le contient. */
-function retour_admin(string $ancre): never
+/** Back to an admin group after saving; the advanced block opens if it contains it. */
+function back_to_admin(string $ancre): never
 {
-    if (in_array($ancre, GROUPES_AVANCES, true)) $_SESSION['admin_ouvert'] = 1;
+    if (in_array($ancre, ADVANCED_GROUPS, true)) $_SESSION['admin_ouvert'] = 1;
     redirect('/admin#' . $ancre);
 }
 
@@ -142,93 +142,93 @@ if ($post && $chemin === '/admin/reglages') {
     $groupe = (string)($_POST['groupe'] ?? '');
     $err = [];
     $nouv = [];
-    foreach (REGLAGES_DEFS as $k => [$lib, $g, $type, $min, $max]) {
+    foreach (SETTING_DEFS as $k => [$lib, $g, $type, $min, $max]) {
         if ($g !== $groupe || !array_key_exists($k, $_POST)) continue;
         $v = (string)$_POST[$k];
         if ($type === 'bool') $v = $v === '1' ? '1' : '0';
-        elseif ($type === 'heure') { $m = hm_en_minutes($v); if ($m === null) { $err[] = $lib; continue; } $v = (string)$m; }
+        elseif ($type === 'heure') { $m = hm_to_minutes($v); if ($m === null) { $err[] = $lib; continue; } $v = (string)$m; }
         elseif ($type === 'int') { if (!is_numeric($v) || (int)$v < $min || (int)$v > $max) { $err[] = $lib . " ($min à $max)"; continue; } $v = (string)(int)$v; }
         elseif ($type === 'theme') { if (!isset(THEMES[$v])) { $err[] = $lib; continue; } }
         else $v = mb_substr(trim($v), 0, $max);
         $nouv[$k] = $v;
     }
     if (isset($nouv['lever_min']) || isset($nouv['coucher_min'])) {
-        $cp = (int)fuseau_courant()['courant']['coupure'];
-        $pb = probleme_horaire((int)($nouv['lever_min'] ?? reglage('lever_min')), (int)($nouv['coucher_min'] ?? reglage('coucher_min')), $cp);
+        $cp = (int)current_timezone()['courant']['coupure'];
+        $pb = schedule_problem((int)($nouv['lever_min'] ?? setting('lever_min')), (int)($nouv['coucher_min'] ?? setting('coucher_min')), $cp);
         if ($pb) $err[] = $pb;
     }
     if ($err) flash('Pas enregistré : ' . implode(', ', $err) . '.');
     else {
-        foreach ($nouv as $k => $v) reglage_set($k, $v);
+        foreach ($nouv as $k => $v) setting_set($k, $v);
         flash('Réglages enregistrés.');
     }
-    retour_admin(ancre_groupe($groupe));
+    back_to_admin(group_anchor($groupe));
 }
 
 if ($post && $chemin === '/admin/fuseau') {
     $tz = (string)($_POST['tz'] ?? '');
-    $c = hm_en_minutes((string)($_POST['coupure'] ?? ''));
+    $c = hm_to_minutes((string)($_POST['coupure'] ?? ''));
     if (!in_array($tz, DateTimeZone::listIdentifiers(), true) || $c === null) flash('Fuseau ou heure invalide.');
-    elseif (($pb = probleme_horaire(reglage_int('lever_min'), reglage_int('coucher_min'), $c)) !== null) flash($pb);
-    else { changer_fuseau($tz, $c); flash('Changement prévu pour demain (prochain jour logique).'); }
-    retour_admin('g-journee');
+    elseif (($pb = schedule_problem(setting_int('lever_min'), setting_int('coucher_min'), $c)) !== null) flash($pb);
+    else { change_timezone($tz, $c); flash('Changement prévu pour demain (prochain jour logique).'); }
+    back_to_admin('g-journee');
 }
 
 if ($post && $chemin === '/admin/prix') {
-    $p = prix_en_cents($_POST['prix'] ?? '');
+    $p = price_in_cents($_POST['prix'] ?? '');
     $d = (string)($_POST['effet'] ?? '');
-    if (!is_int($p) || $p <= 0 || !date_valide($d)) { flash('Prix ou date invalide.'); retour_admin('g-cigarettes'); }
-    // R17 : une date passée réécrit des journées terminées : aperçu et confirmation d'abord, rien n'est changé avant
-    if ($d < aujourdhui() && empty($_POST['confirmer'])) {
-        $eff = effet_prix_passe($d, $p);
+    if (!is_int($p) || $p <= 0 || !is_valid_date($d)) { flash('Prix ou date invalide.'); back_to_admin('g-cigarettes'); }
+    // R17: a past date rewrites finished days: preview and confirmation first, nothing changes before that
+    if ($d < today() && empty($_POST['confirmer'])) {
+        $eff = past_price_effect($d, $p);
         $l = '';
-        foreach ($eff as $x) $l .= '<tr><td>' . e(date_fr($x['jour'])) . '</td><td>' . e(argent($x['avant'])) . '</td><td>' . e(argent($x['apres'])) . '</td></tr>';
+        foreach ($eff as $x) $l .= '<tr><td>' . e(date_fr($x['jour'])) . '</td><td>' . e(money($x['avant'])) . '</td><td>' . e(money($x['apres'])) . '</td></tr>';
         $h = '<section class="bloc"><h1>Prix de cartouche à partir du ' . e(date_fr($d, true)) . '</h1>'
-            . '<p>' . e(argent($p)) . ' la cartouche. ' . ($eff ? 'Le coût de ces journées déjà terminées va changer :' : 'Aucune journée terminée n\'est touchée : un achat noté fixe déjà leur coût.') . '</p>'
+            . '<p>' . e(money($p)) . ' la cartouche. ' . ($eff ? 'Le coût de ces journées déjà terminées va changer :' : 'Aucune journée terminée n\'est touchée : un achat noté fixe déjà leur coût.') . '</p>'
             . ($eff ? '<table class="tableau"><thead><tr><th>Jour</th><th>Économie avant</th><th>Économie après</th></tr></thead><tbody>' . $l . '</tbody></table>' : '')
-            . form('/admin/prix', '<input type="hidden" name="prix" value="' . e((string)$_POST['prix']) . '"><input type="hidden" name="effet" value="' . e($d) . '"><input type="hidden" name="confirmer" value="1">' . bouton('Confirmer et recalculer', 'btn'), 'form')
+            . form('/admin/prix', '<input type="hidden" name="prix" value="' . e((string)$_POST['prix']) . '"><input type="hidden" name="effet" value="' . e($d) . '"><input type="hidden" name="confirmer" value="1">' . button('Confirmer et recalculer', 'btn'), 'form')
             . '<p><a href="/admin#g-cigarettes">Annuler</a></p></section>';
         page('Confirmer le prix', $h, '/plus');
     }
     transaction(function () use ($d, $p): void {
         q('INSERT INTO prix_cartouche (effet, prix_cents) VALUES (?, ?) ON DUPLICATE KEY UPDATE prix_cents = VALUES(prix_cents)', [$d, $p]);
-        if ($d < aujourdhui()) refiger_couts($d);
+        if ($d < today()) refreeze_costs($d);
     });
     flash('Prix de cartouche enregistré à partir du ' . rtrim(date_fr($d), '.') . '.');
-    retour_admin('g-cigarettes');
+    back_to_admin('g-cigarettes');
 }
 
 if ($post && $chemin === '/admin/periode') {
-    $per = periode_pour(aujourdhui());
+    $per = period_for(today());
     $j1 = (string)($_POST['jour1'] ?? '');
     $reste = $_POST['reste'] ?? '';
-    if ($per && date_valide($j1) && $j1 <= aujourdhui() && is_numeric($reste) && (int)$reste >= 0) {
+    if ($per && is_valid_date($j1) && $j1 <= today() && is_numeric($reste) && (int)$reste >= 0) {
         transaction(function () use ($j1, $reste, $per): void {
-            $budget = (int)$reste + fumees_entre($j1, aujourdhui());
+            $budget = (int)$reste + smoked_between($j1, today());
             q('UPDATE periodes_cartouche SET jour1 = ?, budget = ?, date_cible = DATE_ADD(?, INTERVAL duree DAY) WHERE id = ?', [$j1, $budget, $j1, $per['id']]);
-            apres_changement_periode();
+            after_period_change();
         });
         flash('Période corrigée.');
     } else flash('Valeurs invalides.');
-    retour_admin('g-plan');
+    back_to_admin('g-plan');
 }
 
 if ($post && $chemin === '/admin/epargne') {
-    $m = prix_en_cents($_POST['montant'] ?? '');
+    $m = price_in_cents($_POST['montant'] ?? '');
     $nom = clip($_POST['nom'] ?? '', 100);
     if ($nom && is_int($m) && $m > 0) {
         q('INSERT INTO objectif_epargne (id, nom, montant_cents, actif) VALUES (1, ?, ?, ?) ON DUPLICATE KEY UPDATE nom = VALUES(nom), montant_cents = VALUES(montant_cents), actif = VALUES(actif)', [$nom, $m, ($_POST['actif'] ?? '1') === '1' ? 1 : 0]);
         flash('Objectif d\'épargne enregistré.');
     } else flash('Nom et montant requis.');
-    retour_admin('g-epargne');
+    back_to_admin('g-epargne');
 }
 
-if ($post && preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LISTES[$mm[1]])) {
+if ($post && preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LISTS[$mm[1]])) {
     $table = $mm[1];
-    [, $cols] = LISTES[$table];
+    [, $cols] = LISTS[$table];
     $id = (int)($_POST['id'] ?? 0);
     if (($_POST['action'] ?? '') === 'supprimer' && $id > 0) {
-        if (element_utilise($table, $id)) {
+        if (item_in_use($table, $id)) {
             flash('Déjà utilisé : désactive-le plutôt. Il sortira des choix et restera dans tes statistiques.');
         } else {
             transaction(function () use ($table, $id) {
@@ -238,17 +238,17 @@ if ($post && preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LIS
             flash('Supprimé.');
         }
     } else {
-        // R40 : bornes vérifiées d'abord (fonction pure de calc.php), message clair et rien d'enregistré si une valeur dépasse
-        $typebadge = $table === 'badges' ? (string)valeur_liste('typebadge', $_POST['type'] ?? '') : '';
+        // R40: bounds checked first (pure function in calc.php), clear message and nothing saved if a value is out of bounds
+        $typebadge = $table === 'badges' ? (string)list_value('typebadge', $_POST['type'] ?? '') : '';
         $err = [];
         foreach ($cols as $c => $def) {
             $t = $def[1] === 'seuil' ? ($typebadge === 'sauve' ? 'prix' : 'int') : $def[1];
-            $pb = probleme_borne($t, (string)($_POST[$c] ?? ''), $def[2] ?? null);
+            $pb = bound_problem($t, (string)($_POST[$c] ?? ''), $def[2] ?? null);
             if ($pb !== null) $err[] = '« ' . ($def[1] === 'seuil' && $typebadge === 'sauve' ? 'Seuil ($)' : $def[0]) . ' » : ' . $pb;
         }
         if ($err) { flash('Pas enregistré. ' . implode(' ', $err)); redirect('/admin/liste/' . $table); }
         $vals = [];
-        foreach ($cols as $c => $def) $vals[$c] = valeur_liste($def[1], $_POST[$c] ?? ($def[1] === 'bool' ? '0' : ''), $def[2] ?? null, $typebadge);
+        foreach ($cols as $c => $def) $vals[$c] = list_value($def[1], $_POST[$c] ?? ($def[1] === 'bool' ? '0' : ''), $def[2] ?? null, $typebadge);
         $requis = array_key_first($cols);
         if ($vals[$requis] === '' || $vals[$requis] === null) { flash('Remplis le premier champ.'); redirect('/admin/liste/' . $table); }
         if ($table === 'etapes_sante' && $vals['source_url'] === null) { flash('Une étape santé doit avoir sa source (adresse https).'); redirect('/admin/liste/' . $table); }
@@ -265,43 +265,43 @@ if ($post && preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LIS
     redirect('/admin/liste/' . $table);
 }
 
-if (preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LISTES[$mm[1]])) {
+if (preg_match('~^/admin/liste/([a-z_]+)$~', $chemin, $mm) && isset(LISTS[$mm[1]])) {
     $table = $mm[1];
-    [$titre, $cols] = LISTES[$table];
+    [$titre, $cols] = LISTS[$table];
     $rows = q('SELECT id, ' . implode(', ', array_keys($cols)) . ' FROM ' . $table . ' ORDER BY ' . (isset($cols['ordre']) ? 'ordre, ' : '') . 'id')->fetchAll();
     $h = '<section class="bloc"><p><a href="/admin">Administration</a></p><h1>' . e($titre) . '</h1>';
     if ($table === 'etapes_sante') $h .= '<p class="petit">Chaque étape affiche sa source. N\'ajoute que des affirmations tirées d\'une source fiable (Santé Canada).</p>';
     foreach ($rows as $r) {
         $f = '<input type="hidden" name="id" value="' . (int)$r['id'] . '">';
-        foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $r[$c], $def[0], $def[2] ?? null, (string)($r['type'] ?? ''));
+        foreach ($cols as $c => $def) $f .= list_field($c, $def[1], $r[$c], $def[0], $def[2] ?? null, (string)($r['type'] ?? ''));
         $h .= '<details class="element"><summary>' . e(mb_strimwidth((string)($r[array_key_first($cols)] ?? ''), 0, 70, '...')) . '</summary>'
-            . form('/admin/liste/' . $table, $f . bouton('Enregistrer', 'btn'))
-            // R39 : supprimer demande un deuxième geste
-            . form('/admin/liste/' . $table, '<input type="hidden" name="id" value="' . (int)$r['id'] . '"><details class="supprimer"><summary>Supprimer…</summary><p class="petit">' . (isset(REFERENCES_LISTES[$table]) ? 'Un élément déjà utilisé ne peut pas être supprimé : désactive-le plutôt.' : 'C\'est définitif.') . '</p>' . bouton('Oui, supprimer', 'btn secondaire danger', 'action', 'supprimer') . '</details>') . '</details>';
+            . form('/admin/liste/' . $table, $f . button('Enregistrer', 'btn'))
+            // R39: deleting needs a second action
+            . form('/admin/liste/' . $table, '<input type="hidden" name="id" value="' . (int)$r['id'] . '"><details class="supprimer"><summary>Supprimer…</summary><p class="petit">' . (isset(LIST_REFERENCES[$table]) ? 'Un élément déjà utilisé ne peut pas être supprimé : désactive-le plutôt.' : 'C\'est définitif.') . '</p>' . button('Oui, supprimer', 'btn secondaire danger', 'action', 'supprimer') . '</details>') . '</details>';
     }
     $f = '';
-    foreach ($cols as $c => $def) $f .= champ_liste($c, $def[1], $def[1] === 'bool' && $table !== 'fiches_info' ? '1' : '', $def[0], $def[2] ?? null);
-    $h .= '<h2>Ajouter</h2>' . form('/admin/liste/' . $table, $f . bouton('Ajouter', 'btn')) . '</section>';
+    foreach ($cols as $c => $def) $f .= list_field($c, $def[1], $def[1] === 'bool' && $table !== 'fiches_info' ? '1' : '', $def[0], $def[2] ?? null);
+    $h .= '<h2>Ajouter</h2>' . form('/admin/liste/' . $table, $f . button('Ajouter', 'btn')) . '</section>';
     page($titre, $h, '/plus');
 }
 
 if ($post && $chemin === '/admin/logo') {
     $f = $_FILES['logo'] ?? null;
     if (!is_array($f) || ($f['error'] ?? 1) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$f['tmp_name'])) flash('Aucun fichier reçu.');
-    elseif (($pb = probleme_logo((string)$f['tmp_name'], (int)$f['size'])) !== null) flash($pb);
+    elseif (($pb = logo_problem((string)$f['tmp_name'], (int)$f['size'])) !== null) flash($pb);
     else {
         $dest = STORAGE . '/logo-source-' . time() . '.img';
         if (!move_uploaded_file((string)$f['tmp_name'], $dest)) flash('Enregistrement impossible.');
-        else { icones_generer($dest); garder_une_source_logo($dest); flash('Logo et icônes remplacés.'); }
+        else { generate_icons($dest); keep_one_logo_source($dest); flash('Logo et icônes remplacés.'); }
     }
-    retour_admin('g-logo');
+    back_to_admin('g-logo');
 }
 
 if ($chemin === '/admin/export') {
     $tmp = tempnam(sys_get_temp_dir(), 'pudpuff');
-    ecrire_export_zip($tmp, true);
+    write_export_zip($tmp, true);
     header('Content-Type: application/zip');
-    header('Content-Disposition: attachment; filename="pudpuff-export-' . aujourdhui() . '.zip"');
+    header('Content-Disposition: attachment; filename="pudpuff-export-' . today() . '.zip"');
     header('Cache-Control: no-store');
     header('Content-Length: ' . filesize($tmp));
     readfile($tmp);
@@ -312,76 +312,76 @@ if ($chemin === '/admin/export') {
 if ($post && $chemin === '/admin/remise-a-zero') {
     if (trim((string)($_POST['confirmation'] ?? '')) !== 'EFFACER') {
         flash('Remise à zéro annulée : écris EFFACER pour confirmer.');
-        retour_admin('g-donnees');
+        back_to_admin('g-donnees');
     }
-    // Un export est produit juste avant, dans storage (lisible par l'appli seulement)
+    // An export is written just before, in storage (readable by the app only)
     $dir = STORAGE . '/exports';
     if (!is_dir($dir)) mkdir($dir, 0750, true);
-    ecrire_export_zip($dir . '/avant-remise-a-zero-' . gmdate('Ymd-His') . '.zip', false);
-    // R46 : l'export reste lisible par l'appli seulement, et les vieux exports sont purgés
+    write_export_zip($dir . '/avant-remise-a-zero-' . gmdate('Ymd-His') . '.zip', false);
+    // R46: the export stays readable by the app only, and old exports are purged
     foreach (glob($dir . '/avant-remise-a-zero-*.zip') ?: [] as $fz) @chmod($fz, 0640);
-    purger_exports();
-    remise_a_zero();
+    purge_exports();
+    reset_all();
     flash('Données effacées. Un export a été gardé dans storage/exports. Choisis ton nouveau jour 1.');
     redirect('/premiere');
 }
 
-/* ---------- Page principale ---------- */
+/* ---------- Main page ---------- */
 
 if ($chemin === '/admin') {
     $groupes = [];
-    foreach (REGLAGES_DEFS as $k => [$lib, $g, $type, $min, $max]) {
-        $v = reglage($k);
+    foreach (SETTING_DEFS as $k => [$lib, $g, $type, $min, $max]) {
+        $v = setting($k);
         $groupes[$g][] = match ($type) {
-            'bool' => case_a_cocher($k, $lib, $v === '1'),
-            'heure' => champ($k, $lib, sprintf('%02d:%02d', intdiv((int)$v, 60), (int)$v % 60), 'time'),
-            'int' => champ($k, $lib, $v, 'number', ['min' => (string)$min, 'max' => (string)$max]),
-            'theme' => choix($k, $lib, THEMES, isset(THEMES[$v]) ? $v : 'auto'),
-            default => champ($k, $lib, $v, 'text', ['maxlength' => (string)$max]),
+            'bool' => checkbox($k, $lib, $v === '1'),
+            'heure' => field($k, $lib, sprintf('%02d:%02d', intdiv((int)$v, 60), (int)$v % 60), 'time'),
+            'int' => field($k, $lib, $v, 'number', ['min' => (string)$min, 'max' => (string)$max]),
+            'theme' => choice($k, $lib, THEMES, isset(THEMES[$v]) ? $v : 'auto'),
+            default => field($k, $lib, $v, 'text', ['maxlength' => (string)$max]),
         };
     }
-    $ancre = 'ancre_groupe';
+    $ancre = 'group_anchor';
     $avance = '';
     $h = '<section class="bloc"><h1>Administration</h1><p class="petit">Tous les chiffres de l\'appli se changent ici. Un changement de méthode, de fuseau ou d\'heure de coupure commence au prochain jour logique.</p></section>';
     foreach ($groupes as $g => $champs) {
         $extra = '';
         if ($g === 'Cigarettes') {
             $px = q('SELECT effet, prix_cents FROM prix_cartouche ORDER BY effet DESC LIMIT 5')->fetchAll();
-            $extra = '<h3>Prix de la cartouche</h3><p class="petit">Sert tant qu\'aucun achat n\'est noté. Ensuite, le coût suit ton dernier achat.</p><ul class="liste-simple">' . implode('', array_map(fn($p) => '<li>' . e(argent((int)$p['prix_cents'])) . ' depuis le ' . e(date_fr((string)$p['effet'])) . '</li>', $px)) . '</ul>'
-                . form('/admin/prix', champ('prix', 'Nouveau prix ($)', '', 'text', ['inputmode' => 'decimal', 'required' => true]) . champ('effet', 'À partir du', aujourdhui(), 'date', ['required' => true]) . bouton('Enregistrer le prix', 'btn secondaire'), 'form')
+            $extra = '<h3>Prix de la cartouche</h3><p class="petit">Sert tant qu\'aucun achat n\'est noté. Ensuite, le coût suit ton dernier achat.</p><ul class="liste-simple">' . implode('', array_map(fn($p) => '<li>' . e(money((int)$p['prix_cents'])) . ' depuis le ' . e(date_fr((string)$p['effet'])) . '</li>', $px)) . '</ul>'
+                . form('/admin/prix', field('prix', 'Nouveau prix ($)', '', 'text', ['inputmode' => 'decimal', 'required' => true]) . field('effet', 'À partir du', today(), 'date', ['required' => true]) . button('Enregistrer le prix', 'btn secondaire'), 'form')
                 . '<p><a href="/admin/liste/formats_achat">Formats d\'achat</a></p>';
         }
         if ($g === 'Journée') {
-            $fc = fuseau_courant();
+            $fc = current_timezone();
             $c = $fc['courant'];
-            $extra = '<h3>Fuseau et changement de journée</h3><p>En vigueur : ' . e($c['tz']) . ', nouvelle journée à ' . e(minutes_hm((int)$c['coupure'])) . '.'
-                . ($fc['prevu'] ? ' Prévu le ' . e(date_fr($fc['prevu']['effet'])) . ' : ' . e($fc['prevu']['tz']) . ', ' . e(minutes_hm((int)$fc['prevu']['coupure'])) . '.' : '') . '</p>'
-                . form('/admin/fuseau', champ('tz', 'Fuseau', (string)$c['tz'], 'text', ['required' => true]) . champ('coupure', 'Heure de changement de journée', sprintf('%02d:%02d', intdiv((int)$c['coupure'], 60), (int)$c['coupure'] % 60), 'time', ['required' => true]) . bouton('Changer à partir de demain', 'btn secondaire'), 'form');
+            $extra = '<h3>Fuseau et changement de journée</h3><p>En vigueur : ' . e($c['tz']) . ', nouvelle journée à ' . e(minutes_to_hm((int)$c['coupure'])) . '.'
+                . ($fc['prevu'] ? ' Prévu le ' . e(date_fr($fc['prevu']['effet'])) . ' : ' . e($fc['prevu']['tz']) . ', ' . e(minutes_to_hm((int)$fc['prevu']['coupure'])) . '.' : '') . '</p>'
+                . form('/admin/fuseau', field('tz', 'Fuseau', (string)$c['tz'], 'text', ['required' => true]) . field('coupure', 'Heure de changement de journée', sprintf('%02d:%02d', intdiv((int)$c['coupure'], 60), (int)$c['coupure'] % 60), 'time', ['required' => true]) . button('Changer à partir de demain', 'btn secondaire'), 'form');
         }
         if ($g === 'Plan') {
-            $per = periode_pour(aujourdhui());
+            $per = period_for(today());
             $extra = '<p><a href="/admin/liste/moments">Moments de la méthode F</a> <a href="/admin/liste/fiches_info">Fiches « Les aides pour arrêter »</a> <a href="/admin/liste/ressources">Ressources d\'aide</a> <a href="/admin/liste/preparation_arret">Préparation à l\'arrêt</a> <a href="/admin/liste/etapes_sante">Étapes santé</a></p>';
             if ($per) {
-                $reste = (int)$per['budget'] - fumees_entre((string)$per['jour1'], aujourdhui());
-                $extra .= '<h3>Cartouche en cours</h3>' . form('/admin/periode', champ('jour1', 'Date d\'achat', (string)$per['jour1'], 'date', ['max' => aujourdhui()]) . champ('reste', 'Cigarettes qui restent', (string)max(0, $reste), 'number', ['min' => '0']) . bouton('Corriger la période', 'btn secondaire'), 'form');
+                $reste = (int)$per['budget'] - smoked_between((string)$per['jour1'], today());
+                $extra .= '<h3>Cartouche en cours</h3>' . form('/admin/periode', field('jour1', 'Date d\'achat', (string)$per['jour1'], 'date', ['max' => today()]) . field('reste', 'Cigarettes qui restent', (string)max(0, $reste), 'number', ['min' => '0']) . button('Corriger la période', 'btn secondaire'), 'form');
             }
         }
         if ($g === 'Saisie') $extra = '<p><a href="/admin/liste/declencheurs">Déclencheurs</a> <a href="/admin/liste/phrases">Phrases d\'encouragement</a> <a href="/admin/liste/trucs">Trucs du minuteur</a></p>';
         if ($g === 'Statistiques') $extra = '<p><a href="/admin/liste/badges">Étapes et badges</a></p>';
-        $bloc = '<section class="bloc" id="' . e($ancre($g)) . '"><h2 class="t-ic">' . icone(ICONES_GROUPES[$g] ?? 'reglages') . e($g) . '</h2>'
-            . form('/admin/reglages', '<input type="hidden" name="groupe" value="' . e($g) . '">' . implode('', $champs) . bouton('Enregistrer', 'btn'))
+        $bloc = '<section class="bloc" id="' . e($ancre($g)) . '"><h2 class="t-ic">' . icon(ICON_GROUPS[$g] ?? 'reglages') . e($g) . '</h2>'
+            . form('/admin/reglages', '<input type="hidden" name="groupe" value="' . e($g) . '">' . implode('', $champs) . button('Enregistrer', 'btn'))
             . $extra . '</section>';
-        if (in_array($ancre($g), GROUPES_AVANCES, true)) $avance .= $bloc; else $h .= $bloc;
+        if (in_array($ancre($g), ADVANCED_GROUPS, true)) $avance .= $bloc; else $h .= $bloc;
     }
     $obj = q('SELECT nom, montant_cents, actif FROM objectif_epargne WHERE id = 1')->fetch() ?: ['nom' => '', 'montant_cents' => 0, 'actif' => 1];
-    $h .= '<section class="bloc" id="g-epargne"><h2 class="t-ic">' . icone('tirelire') . 'Objectif d\'épargne</h2>'
-        . form('/admin/epargne', champ('nom', 'Pour quoi?', (string)$obj['nom'], 'text', ['maxlength' => '100', 'placeholder' => 'ex. Un voyage']) . champ('montant', 'Montant ($)', $obj['montant_cents'] ? number_format((int)$obj['montant_cents'] / 100, 2, ',', '') : '', 'text', ['inputmode' => 'decimal']) . case_a_cocher('actif', 'Afficher dans Argent', (bool)$obj['actif']) . bouton('Enregistrer', 'btn')) . '</section>';
-    $avance .= '<section class="bloc" id="g-logo"><h2 class="t-ic">' . icone('image') . 'Logo et icônes</h2><p>' . logo(96) . '</p><p class="petit">PNG, JPEG ou WebP, carré de préférence, 512 pixels ou plus, 4 Mo au plus. Les icônes de l\'appli sont refaites à partir de ce fichier.</p>'
-        . '<form method="post" action="/admin/logo" enctype="multipart/form-data" class="form"><label class="champ" for="f-logo"><span>Nouveau logo</span><input id="f-logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" required></label>' . bouton('Remplacer', 'btn secondaire') . '</form></section>';
-    $avance .= '<section class="bloc" id="g-donnees"><h2 class="t-ic">' . icone('telecharger') . 'Données</h2><p><a class="btn secondaire" href="/admin/export">' . icone('telecharger', 20) . 'Exporter (un CSV par table, sans les secrets)</a></p>'
+    $h .= '<section class="bloc" id="g-epargne"><h2 class="t-ic">' . icon('tirelire') . 'Objectif d\'épargne</h2>'
+        . form('/admin/epargne', field('nom', 'Pour quoi?', (string)$obj['nom'], 'text', ['maxlength' => '100', 'placeholder' => 'ex. Un voyage']) . field('montant', 'Montant ($)', $obj['montant_cents'] ? number_format((int)$obj['montant_cents'] / 100, 2, ',', '') : '', 'text', ['inputmode' => 'decimal']) . checkbox('actif', 'Afficher dans Argent', (bool)$obj['actif']) . button('Enregistrer', 'btn')) . '</section>';
+    $avance .= '<section class="bloc" id="g-logo"><h2 class="t-ic">' . icon('image') . 'Logo et icônes</h2><p>' . logo(96) . '</p><p class="petit">PNG, JPEG ou WebP, carré de préférence, 512 pixels ou plus, 4 Mo au plus. Les icônes de l\'appli sont refaites à partir de ce fichier.</p>'
+        . '<form method="post" action="/admin/logo" enctype="multipart/form-data" class="form"><label class="champ" for="f-logo"><span>Nouveau logo</span><input id="f-logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp" required></label>' . button('Remplacer', 'btn secondaire') . '</form></section>';
+    $avance .= '<section class="bloc" id="g-donnees"><h2 class="t-ic">' . icon('telecharger') . 'Données</h2><p><a class="btn secondaire" href="/admin/export">' . icon('telecharger', 20) . 'Exporter (un CSV par table, sans les secrets)</a></p>'
         . '<h3>Remise à zéro</h3><p class="petit">Efface les cigarettes, les envies, les achats, les cartouches, le plan des jours, les étapes obtenues et les envois. Garde les réglages, les phrases et le compte. Un export est fait juste avant.</p>'
-        . form('/admin/remise-a-zero', champ('confirmation', 'Écris EFFACER pour confirmer', '', 'text', ['autocomplete' => 'off', 'required' => true]) . bouton('Tout remettre à zéro', 'btn danger'), 'form') . '</section>';
-    // R50 : ouvert si on revient d'un enregistrement dans un groupe avancé
+        . form('/admin/remise-a-zero', field('confirmation', 'Écris EFFACER pour confirmer', '', 'text', ['autocomplete' => 'off', 'required' => true]) . button('Tout remettre à zéro', 'btn danger'), 'form') . '</section>';
+    // R50: open when coming back from saving in an advanced group
     $ouvert = !empty($_SESSION['admin_ouvert']);
     unset($_SESSION['admin_ouvert']);
     $h .= '<details class="avances"' . ($ouvert ? ' open' : '') . '><summary>Réglages avancés (journée, statistiques, sécurité, logo, données)</summary>' . $avance . '</details>';

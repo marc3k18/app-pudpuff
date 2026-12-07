@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
-// Notifications Web Push (RFC 8030, 8291, 8292), sans librairie externe.
-// Copié de Tchin (/var/www/tchin/src/push.php) le 2026-11-25 et adapté : clés VAPID propres à Pu d'Puff!
-// dans /etc/pudpuff/pudpuff.env (VAPID_PUBLIC, VAPID_PRIVATE_B64), table abonnements_push.
+// Web Push notifications (RFC 8030, 8291, 8292), without an external library.
+// Started as a copy of the author's Tchin app and adapted: VAPID keys specific to Pu d'Puff!
+// in /etc/pudpuff/pudpuff.env (VAPID_PUBLIC, VAPID_PRIVATE_B64), table abonnements_push.
 
 const PUSH_HOSTS = '~^(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com)$~';
 
@@ -26,7 +26,7 @@ function vapid_public(): string
     return $k;
 }
 
-function vapid_prive(): OpenSSLAsymmetricKey
+function vapid_private(): OpenSSLAsymmetricKey
 {
     $pem = base64_decode((string)env('VAPID_PRIVATE_B64', ''), true);
     $k = $pem ? openssl_pkey_get_private($pem) : false;
@@ -37,8 +37,8 @@ function vapid_prive(): OpenSSLAsymmetricKey
 function wp_jwt(string $aud): string
 {
     $data = b64u_enc('{"typ":"JWT","alg":"ES256"}') . '.' . b64u_enc(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => app_url()]));
-    openssl_sign($data, $der, vapid_prive(), OPENSSL_ALGO_SHA256);
-    // DER -> r||s brut
+    openssl_sign($data, $der, vapid_private(), OPENSSL_ALGO_SHA256);
+    // DER -> raw r||s
     $o = 3; $sig = '';
     for ($i = 0; $i < 2; $i++) {
         $len = ord($der[$o]); $v = substr($der, $o + 1, $len); $o += $len + 2;
@@ -59,7 +59,7 @@ function wp_encrypt(string $payload, string $uaPub, string $auth): string
     return $salt . pack('N', 4096) . chr(65) . $asPub . $ct . $tag;
 }
 
-/** Envoie à un abonnement. Retourne le code HTTP. */
+/** Send to one subscription. Returns the HTTP status. */
 function push_one(array $s, array $msg): int
 {
     try {
@@ -85,8 +85,8 @@ function push_one(array $s, array $msg): int
     }
 }
 
-/** Envoie à tous les appareils abonnés. Retourne le nombre de réussites. */
-function push_tous(string $titre, string $texte, string $url = '/'): int
+/** Send to every subscribed device. Returns the number of successes. */
+function push_all(string $titre, string $texte, string $url = '/'): int
 {
     $n = 0;
     foreach (q('SELECT id, endpoint, p256dh, auth FROM abonnements_push')->fetchAll() as $s) {
@@ -96,7 +96,7 @@ function push_tous(string $titre, string $texte, string $url = '/'): int
     return $n;
 }
 
-function push_enregistrer(array $in): bool
+function push_register(array $in): bool
 {
     $ep = (string)($in['endpoint'] ?? '');
     $u = parse_url($ep);

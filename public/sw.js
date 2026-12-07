@@ -1,6 +1,6 @@
-// Service worker de Pu d'Puff! : coquille de l'appli en cache (hors ligne), notifications.
-const CACHE = 'pudpuff-v1.2.1';
-const STATIC = ['/app.css?v=26', '/app.js?v=13', '/bricolage.woff2'];
+// Pu d'Puff! service worker: cached app shell (offline), notifications.
+const CACHE = 'pudpuff-v1.2.2';
+const STATIC = ['/app.css?v=27', '/app.js?v=14', '/bricolage.woff2'];
 const COQUILLE = '/';
 
 self.addEventListener('install', (e) => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
   const r = e.request;
   const u = new URL(r.url);
   if (r.method !== 'GET' || u.origin !== location.origin) return;
-  // Écran du jour : réseau d'abord, la dernière copie si hors ligne
+  // Day screen: network first, the last copy when offline
   if (r.mode === 'navigate' && u.pathname === '/') {
     e.respondWith(fetch(r).then((resp) => {
       if (resp.ok && !resp.redirected) { const c = resp.clone(); caches.open(CACHE).then((x) => x.put(COQUILLE, c)); }
@@ -23,12 +23,12 @@ self.addEventListener('fetch', (e) => {
     }).catch(() => caches.match(COQUILLE)));
     return;
   }
-  // R38 : hors ligne, toute autre navigation retombe sur l'écran du jour (bandeau « Hors ligne »)
+  // R38: offline, any other navigation falls back to the day screen ("Hors ligne" banner)
   if (r.mode === 'navigate') {
     e.respondWith(fetch(r).catch(() => caches.match(COQUILLE).then((m) => m || Response.error())));
     return;
   }
-  // Fichiers statiques et icônes (numéro de version dans l'adresse) : cache d'abord
+  // Static files and icons (version number in the URL): cache first
   if (STATIC.includes(u.pathname + u.search) || /^\/(logo\.webp|icon-192\.png|favicon-48\.png|badge-96\.png)$/.test(u.pathname)) {
     e.respondWith(caches.match(r).then((m) => m || fetch(r).then((resp) => {
       if (resp.ok) { const c = resp.clone(); caches.open(CACHE).then((x) => x.put(r, c)); }

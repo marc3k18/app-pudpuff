@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 /*
- * Routeur du banc d'essai de bout en bout (tests/e2e.php). Jamais servi par Apache : lancé par
- * « php -S 127.0.0.1:8099 -t public tests/e2e/routeur.php » en root, sur la base jetable pudpuff_test.
- * La base réelle « pudpuff » n'est jamais touchée : la connexion est forcée vers pudpuff_test.
- * L'heure peut être fixée par l'en-tête X-Essai-Maintenant (secondes UTC), comme $GLOBALS['PUDPUFF_NOW'] dans tests/run.php.
+ * Router of the end-to-end test bench (tests/e2e.php). Never served by Apache: started with
+ * "php -S 127.0.0.1:8099 -t public tests/e2e/routeur.php" as root, on the throwaway database pudpuff_test.
+ * The real "pudpuff" database is never touched: the connection is forced to pudpuff_test.
+ * The time can be pinned with the X-Essai-Maintenant header (UTC seconds), like $GLOBALS['PUDPUFF_NOW'] in tests/run.php.
  */
 if (PHP_SAPI !== 'cli-server') exit(1);
 $f = __DIR__ . '/../../public' . parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);

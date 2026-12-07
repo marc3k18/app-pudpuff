@@ -1,10 +1,10 @@
 <?php
 declare(strict_types=1);
 /*
- * Produit le logo et les icônes de Pu d'Puff! à partir d'une image fournie par Marc (PNG, JPEG ou WebP, carrée de préférence).
- * Usage (en usager pudpuff, pour que storage lui appartienne) :
- *   runuser -u pudpuff -- php /var/www/pudpuff/bin/icones.php /chemin/vers/logo.png
- * Le même travail se fait dans l'Administration (téléversement du logo).
+ * Build the Pu d'Puff! logo and icons from a supplied image (PNG, JPEG or WebP, square preferably).
+ * Usage (as the app user, so that it owns storage):
+ *   runuser -u pudpuff -- php bin/icones.php /path/to/logo.png
+ * The same work is done from the admin (logo upload).
  */
 if (PHP_SAPI !== 'cli') exit(1);
 require __DIR__ . '/../src/bootstrap.php';
@@ -16,7 +16,7 @@ if ($src === '' || in_array($src, ['-h', '--help'], true)) {
     exit($src === '' ? 2 : 0);
 }
 if (!is_file($src)) { fwrite(STDERR, "Fichier introuvable : $src\n"); exit(2); }
-$p = probleme_logo($src, (int)filesize($src));
+$p = logo_problem($src, (int)filesize($src));
 if ($p !== null) { fwrite(STDERR, $p . "\n"); exit(1); }
-icones_generer($src);
-printf("Icônes produites dans %s (version %s).\n", ICONES_DIR, icones_version());
+generate_icons($src);
+printf("Icônes produites dans %s (version %s).\n", ICONS_DIR, icons_version());

@@ -1,10 +1,13 @@
 <?php
 declare(strict_types=1);
-// Journal des changements de Pu d'Puff!. La première entrée donne APP_VERSION; le CACHE de public/sw.js doit contenir pudpuff-v suivi de cette version.
+// Pu d'Puff! changelog, shown in the app (in French). The first entry gives APP_VERSION; the CACHE name in public/sw.js must contain pudpuff-v followed by this version.
 
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.2';
 
-const CHANGEMENTS = [
+const CHANGELOG = [
+    ['1.2.2', '2026-12-07', [
+        'Ménage du code en coulisses : rien ne change à l\'écran.',
+    ]],
     ['1.2.1', '2026-11-26', [
         'Les onglets Aujourd\'hui, Suivi, Argent et Parcours sont maintenant en haut, sous le logo, comme dans Tchin.',
         'Les deux gros boutons de l\'accueil restent au bas de l\'écran, à portée de pouce.',

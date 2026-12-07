@@ -2,23 +2,23 @@
 declare(strict_types=1);
 
 /*
- * Socle de Pu d'Puff! : secrets, base, réglages, session, protection des requêtes.
- * Repris de Tchin par copie (plan 11.2) et adapté : aucun include hors de /var/www/pudpuff.
+ * Pu d'Puff! foundation: secrets, database, settings, session, request protection.
+ * Started as a copy of the author's Tchin app and adapted: no include outside the app folder.
  */
 
 const APP_ROOT = '/var/www/pudpuff';
-const APP_NOM = "Pu d'Puff!";
-const ENV_FICHIER = '/etc/pudpuff/pudpuff.env';
+const APP_NAME = "Pu d'Puff!";
+const ENV_FILE = '/etc/pudpuff/pudpuff.env';
 const STORAGE = APP_ROOT . '/storage';
 
 require __DIR__ . '/calc.php';
 
-/* Filet : une exception non attrapée est notée en détail dans le journal; l'usager voit un message simple. */
+/* Safety net: an uncaught exception is logged in detail; the user sees a simple message. */
 set_exception_handler(function (Throwable $ex): void {
     error_log('pudpuff exception ' . $ex::class . ' : ' . $ex->getMessage() . ' (' . $ex->getFile() . ':' . $ex->getLine() . ")\n" . $ex->getTraceAsString());
     if (PHP_SAPI === 'cli') { fwrite(STDERR, 'Erreur : ' . $ex->getMessage() . PHP_EOL); exit(255); }
     $msg = 'Quelque chose a planté de notre bord. Réessaie dans un instant.';
-    $json = veut_json();
+    $json = wants_json();
     if (!headers_sent()) {
         header_remove('Location');
         http_response_code(500);
@@ -27,11 +27,11 @@ set_exception_handler(function (Throwable $ex): void {
     }
     if ($json) { echo json_encode(['erreur' => $msg], JSON_UNESCAPED_UNICODE); return; }
     echo '<!doctype html><html lang="fr-CA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-        . '<title>Oups : ' . e(APP_NOM) . '</title></head><body style="font-family:system-ui;padding:2rem;background:#121010;color:#f5efe4">'
+        . '<title>Oups : ' . e(APP_NAME) . '</title></head><body style="font-family:system-ui;padding:2rem;background:#121010;color:#f5efe4">'
         . '<h1>Oups.</h1><p>' . e($msg) . '</p><p><a style="color:#f2a531" href="/">Retour à l\'accueil</a></p></body></html>';
 });
 
-function veut_json(): bool
+function wants_json(): bool
 {
     return str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'json') || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'json');
 }
@@ -41,7 +41,7 @@ function env(string $k, ?string $d = null): ?string
     static $e = null;
     if ($e === null) {
         $e = [];
-        foreach (@file(ENV_FICHIER, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) {
+        foreach (@file(ENV_FILE, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $l) {
             if ($l === '' || $l[0] === '#' || !str_contains($l, '=')) continue;
             [$a, $b] = explode('=', $l, 2);
             $e[trim($a)] = trim($b);
@@ -50,13 +50,13 @@ function env(string $k, ?string $d = null): ?string
     return $e[$k] ?? $d;
 }
 
-/** Adresse publique de l'appli (secrets), sans barre finale. */
+/** Public URL of the app (from the secrets file), without a trailing slash. */
 function app_url(): string
 {
     return rtrim((string)env('APP_URL', 'https://pudpuff.kaifi.ca'), '/');
 }
 
-/** Connexion à la base. Les essais (tests/run.php) peuvent fournir leur propre connexion dans $GLOBALS['PUDPUFF_PDO']. */
+/** Database connection. Tests (tests/run.php) can provide their own connection in $GLOBALS['PUDPUFF_PDO']. */
 function db(): PDO
 {
     static $p = null;
@@ -73,8 +73,8 @@ function db(): PDO
 }
 
 /**
- * Transaction autour d'une opération en plusieurs écritures (R10). Déjà dans une transaction : $f est appelée telle quelle.
- * En cas d'exception : retour arrière, caches de réglages et de fuseaux oubliés (ils ont pu changer pendant $f), puis l'exception repart.
+ * Transaction around an operation with several writes (R10). Already in a transaction: $f is called as is.
+ * On exception: rollback, settings and time zone caches are forgotten (they may have changed during $f), then the exception is rethrown.
  */
 function transaction(callable $f): mixed
 {
@@ -87,14 +87,14 @@ function transaction(callable $f): mixed
         return $r;
     } catch (Throwable $ex) {
         if ($pdo->inTransaction()) $pdo->rollBack();
-        reglages_oublier();
-        // fuseaux_oublier() est dans donnees.php, que bin/lien-acces.php ne charge pas
-        if (function_exists('fuseaux_oublier')) fuseaux_oublier();
+        forget_settings();
+        // forget_timezones() is in donnees.php, which bin/lien-acces.php does not load
+        if (function_exists('forget_timezones')) forget_timezones();
         throw $ex;
     }
 }
 
-/** Requête préparée. Toutes les requêtes passent par ici. */
+/** Prepared statement. Every query goes through here. */
 function q(string $sql, array $args = []): PDOStatement
 {
     $s = db()->prepare($sql);
@@ -102,8 +102,8 @@ function q(string $sql, array $args = []): PDOStatement
     return $s;
 }
 
-/** Heure courante (secondes UTC). Les essais peuvent la fixer avec $GLOBALS['PUDPUFF_NOW']. */
-function maintenant(): int
+/** Current time (UTC seconds). Tests can pin it with $GLOBALS['PUDPUFF_NOW']. */
+function now(): int
 {
     return isset($GLOBALS['PUDPUFF_NOW']) ? (int)$GLOBALS['PUDPUFF_NOW'] : time();
 }
@@ -111,9 +111,9 @@ function maintenant(): int
 function dt_utc(int $ts): string { return gmdate('Y-m-d H:i:s', $ts); }
 function ts_utc(string $dt): int { return (new DateTimeImmutable($dt, utc()))->getTimestamp(); }
 
-/* ---------- Réglages (table reglages, Administration) ---------- */
+/* ---------- Settings (table reglages, admin) ---------- */
 
-function reglage(string $k): string
+function setting(string $k): string
 {
     $c = &$GLOBALS['PUDPUFF_REGLAGES'];
     if (!is_array($c)) {
@@ -123,24 +123,24 @@ function reglage(string $k): string
     return $c[$k] ?? '';
 }
 
-function reglage_int(string $k): int
+function setting_int(string $k): int
 {
-    return (int)reglage($k);
+    return (int)setting($k);
 }
 
-function reglage_set(string $k, string $v): void
+function setting_set(string $k, string $v): void
 {
     q('INSERT INTO reglages (cle, valeur) VALUES (?, ?) ON DUPLICATE KEY UPDATE valeur = VALUES(valeur)', [$k, $v]);
     if (is_array($GLOBALS['PUDPUFF_REGLAGES'] ?? null)) $GLOBALS['PUDPUFF_REGLAGES'][$k] = $v;
 }
 
-/** Oublie les réglages lus (après une modification hors de reglage_set, ou dans les essais). */
-function reglages_oublier(): void
+/** Forget the cached settings (after a change made outside setting_set, or in tests). */
+function forget_settings(): void
 {
     $GLOBALS['PUDPUFF_REGLAGES'] = null;
 }
 
-/* ---------- Sorties ---------- */
+/* ---------- Output ---------- */
 
 function e(mixed $s): string
 {
@@ -182,18 +182,18 @@ function client_ip(): string
     return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
 }
 
-/** Texte d'un champ : espaces enlevés, coupé à la longueur de la colonne, null si vide. */
+/** Field text: trimmed, cut to the column length, null if empty. */
 function clip(mixed $s, int $max): ?string
 {
     $t = trim((string)$s);
     return $t === '' ? null : mb_substr($t, 0, $max);
 }
 
-/* ---------- Session et protection des requêtes (plan 11.3 et 11.4) ---------- */
+/* ---------- Session and request protection ---------- */
 
-function demarrer_session(): void
+function start_session(): void
 {
-    $jours = max(1, min(30, reglage_int('session_jours') ?: 30));
+    $jours = max(1, min(30, setting_int('session_jours') ?: 30));
     session_name('__Host-pudpuff');
     session_set_cookie_params(['lifetime' => 86400 * $jours, 'path' => '/', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
     ini_set('session.use_strict_mode', '1');
@@ -202,26 +202,26 @@ function demarrer_session(): void
 }
 
 /**
- * Protection contre les requêtes forgées qui ne bloque pas la file hors ligne : vérification de l'origine
- * (en-tête Origin, sinon Sec-Fetch-Site) en plus du cookie SameSite=Strict. Pas de jeton qui périme.
+ * Cross-site request forgery protection that does not block the offline queue: origin check
+ * (Origin header, otherwise Sec-Fetch-Site) on top of the SameSite=Strict cookie. No expiring token.
  */
-function origine_ok(): bool
+function origin_ok(): bool
 {
     $o = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
     if ($o !== '') return hash_equals(app_url(), $o);
     return ($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '') === 'same-origin';
 }
 
-function verifier_origine(): void
+function check_origin(): void
 {
-    if (origine_ok()) return;
+    if (origin_ok()) return;
     error_log('pudpuff : requête refusée, origine invalide (' . client_ip() . ')');
-    if (veut_json()) json_out(['erreur' => 'Requête refusée.'], 403);
+    if (wants_json()) json_out(['erreur' => 'Requête refusée.'], 403);
     http_response_code(403);
     exit('Requête refusée.');
 }
 
-function compte(): ?array
+function account(): ?array
 {
     static $c = false;
     if ($c === false) {
@@ -231,7 +231,7 @@ function compte(): ?array
     return $c;
 }
 
-function connecter(int $uid): void
+function sign_in(int $uid): void
 {
     session_regenerate_id(true);
     $_SESSION['uid'] = $uid;
@@ -239,39 +239,39 @@ function connecter(int $uid): void
     $_SESSION['auth_at'] = time();
 }
 
-/** Invalide toutes les autres sessions (après un changement de mot de passe ou de clé). */
+/** Invalidate every other session (after a password or passkey change). */
 function bump_sessions(int $uid): void
 {
     q('UPDATE comptes SET session_v = session_v + 1 WHERE id = ?', [$uid]);
     if ((int)($_SESSION['uid'] ?? 0) === $uid) $_SESSION['sv'] = (int)q('SELECT session_v FROM comptes WHERE id = ?', [$uid])->fetchColumn();
 }
 
-/* ---------- Tentatives de connexion : délai croissant (plan 11.3) ---------- */
+/* ---------- Sign-in attempts: increasing delay ---------- */
 
-/** Secondes à attendre avant la prochaine tentative pour cette adresse IP (0 si permis). */
+/** Seconds to wait before the next attempt from this IP address (0 if allowed). */
 /**
- * Attente avant un essai de connexion. Par adresse toujours; $global (R45) ajoute le frein toutes adresses confondues,
- * appelé seulement par le formulaire nom et mot de passe : la clé d'accès n'est jamais bloquée par quelqu'un d'autre.
+ * Wait before a sign-in attempt. Always per address; $global (R45) adds the brake across all addresses,
+ * only called by the user name and password form: a passkey is never blocked by someone else.
  */
-function attente_connexion(bool $global = false): int
+function login_delay(bool $global = false): int
 {
     if ($global) {
         $g = q('SELECT COUNT(*) AS n, MAX(ts) AS d FROM tentatives WHERE ok = 0 AND ts > UTC_TIMESTAMP() - INTERVAL 15 MINUTE')->fetch();
-        $seuil = max(5, reglage_int('max_tentatives_global') ?: 20);
-        $a = attente_globale((int)$g['n'], $g['d'] ? ts_utc((string)$g['d']) : null, $seuil, time());
-        if ($a > 0) return max($a, attente_connexion());
+        $seuil = max(5, setting_int('max_tentatives_global') ?: 20);
+        $a = global_login_delay((int)$g['n'], $g['d'] ? ts_utc((string)$g['d']) : null, $seuil, time());
+        if ($a > 0) return max($a, login_delay());
     }
-    $max = max(3, reglage_int('max_tentatives') ?: 8);
+    $max = max(3, setting_int('max_tentatives') ?: 8);
     $r = q('SELECT COUNT(*) AS n, MAX(ts) AS d FROM tentatives WHERE ip = ? AND ok = 0 AND ts > UTC_TIMESTAMP() - INTERVAL 1 DAY', [client_ip()])->fetch();
     $n = (int)$r['n'];
     if ($n < 3) return 0;
-    // 3 échecs : 30 s, puis le double à chaque échec, jusqu'à 1 heure; au-delà du maximum : 1 heure fixe
+    // 3 failures: 30 s, then doubled on each failure, up to 1 hour; above the maximum: a fixed hour
     $delai = $n >= $max ? 3600 : min(3600, 30 * (2 ** ($n - 3)));
     $reste = ts_utc((string)$r['d']) + $delai - time();
     return max(0, $reste);
 }
 
-function noter_tentative(bool $ok): void
+function record_attempt(bool $ok): void
 {
     q('INSERT INTO tentatives (ip, ok, ts) VALUES (?, ?, UTC_TIMESTAMP())', [client_ip(), $ok ? 1 : 0]);
     if ($ok) q('DELETE FROM tentatives WHERE ip = ? AND ok = 0', [client_ip()]);
@@ -279,21 +279,21 @@ function noter_tentative(bool $ok): void
     if (!$ok) error_log('pudpuff : échec de connexion depuis ' . client_ip());
 }
 
-function hacher_mdp(string $pw): string
+function hash_password(string $pw): string
 {
     return password_hash($pw, PASSWORD_ARGON2ID);
 }
 
-/** Nom d'utilisateur : 2 à 40 caractères, lettres, chiffres, espace, point, tiret court, souligné. */
-function probleme_nom(string $nom): ?string
+/** User name: 2 to 40 characters, letters, digits, space, period, hyphen, underscore. */
+function name_problem(string $nom): ?string
 {
     if (!preg_match('~^[\p{L}\p{N}._ -]{2,40}$~u', $nom)) return 'Le nom d\'utilisateur doit avoir de 2 à 40 caractères (lettres, chiffres, espace, point, tiret, souligné).';
     return null;
 }
 
-function probleme_mdp(string $pw): ?string
+function password_problem(string $pw): ?string
 {
-    $min = max(8, reglage_int('mdp_min') ?: 10);
+    $min = max(8, setting_int('mdp_min') ?: 10);
     if (mb_strlen($pw) < $min) return "Le mot de passe doit avoir au moins $min caractères.";
     if (mb_strlen($pw) > 200) return 'Le mot de passe est trop long.';
     return null;

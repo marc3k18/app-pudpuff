@@ -1,6 +1,6 @@
--- Schéma de Pu d'Puff! (MariaDB 12.3, utf8mb4). Appliqué en root : mariadb pudpuff < db/schema.sql
--- Les valeurs de départ (réglages, phrases, formats, badges...) sont dans db/depart.sql.
--- Horodatages en UTC (DATETIME). Jours logiques en DATE. Argent en cents entiers.
+-- Pu d'Puff! schema (MariaDB, utf8mb4). Applied as root: mariadb pudpuff < db/schema.sql
+-- Default values (settings, sentences, formats, badges...) are in db/depart.sql.
+-- Timestamps in UTC (DATETIME). Logical days as DATE. Money in integer cents.
 
 SET NAMES utf8mb4;
 
@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS reglages (
     valeur TEXT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Fuseau et heure de changement de journée, avec date d'effet (effet au prochain jour logique). effet NULL : depuis toujours.
+-- Time zone and day rollover time, with an effective date (effect on the next logical day). effet NULL: always.
 CREATE TABLE IF NOT EXISTS fuseaux (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     effet DATE NULL,
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS methodes_historique (
     KEY k_effet (effet, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Une ligne par jour logique, figée une fois la journée terminée (plan 3.2)
+-- One row per logical day, frozen once the day is finished
 CREATE TABLE IF NOT EXISTS plan_jours (
     jour DATE NOT NULL PRIMARY KEY,
     permises SMALLINT UNSIGNED NOT NULL,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS pauses (
     cree_le DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Écart (jour où fumées > permises) et décision prise le lendemain
+-- Slip (day where smoked > allowed) and the decision taken the next day
 CREATE TABLE IF NOT EXISTS ecarts (
     jour DATE NOT NULL PRIMARY KEY,
     decision ENUM('continuer','rester') NULL,
@@ -119,7 +119,7 @@ CREATE TABLE IF NOT EXISTS envies (
     KEY k_jour (jour)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Heures de l'horaire planifié déplacées pour un jour (ce jour seulement)
+-- Planned schedule times moved for one day (that day only)
 CREATE TABLE IF NOT EXISTS horaire_jour (
     jour DATE NOT NULL,
     idx SMALLINT UNSIGNED NOT NULL,
@@ -249,7 +249,7 @@ CREATE TABLE IF NOT EXISTS cles_acces (
     UNIQUE KEY u_cred (cred_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Liens d'accès à usage unique (création du compte, dépannage). Seul le hachage du jeton est gardé.
+-- One-time access links (account creation, recovery). Only the token hash is kept.
 CREATE TABLE IF NOT EXISTS liens_acces (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     hash CHAR(64) NOT NULL,
@@ -277,7 +277,7 @@ CREATE TABLE IF NOT EXISTS abonnements_push (
     UNIQUE KEY u_hash (hash)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Chaque envoi de notification; la clé unique empêche les doublons (type, jour, détail)
+-- Every notification sent; the unique key prevents duplicates (type, day, detail)
 CREATE TABLE IF NOT EXISTS notifications_envois (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     type VARCHAR(20) NOT NULL,
@@ -287,7 +287,7 @@ CREATE TABLE IF NOT EXISTS notifications_envois (
     UNIQUE KEY u_cle (cle)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Fiches « Les aides pour arrêter » (R19) : information seulement, chacune avec sa source. Actives seulement une fois relues par Marc.
+-- "Les aides pour arrêter" cards (R19): information only, each with its source. Active only once reviewed by the user.
 CREATE TABLE IF NOT EXISTS fiches_info (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     titre VARCHAR(100) NOT NULL,
@@ -298,7 +298,7 @@ CREATE TABLE IF NOT EXISTS fiches_info (
     actif TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Cases de préparation à l'arrêt (R21), modifiables dans l'Administration.
+-- Quit preparation checkboxes (R21), editable in the admin.
 CREATE TABLE IF NOT EXISTS preparation_arret (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     texte VARCHAR(200) NOT NULL,
@@ -306,7 +306,7 @@ CREATE TABLE IF NOT EXISTS preparation_arret (
     ordre SMALLINT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- R42 : clés étrangères (mêmes définitions que db/migrations/017_cles_etrangeres.sql)
+-- R42: foreign keys (same definitions as db/migrations/017_cles_etrangeres.sql)
 ALTER TABLE cigarettes
     ADD CONSTRAINT fk_cigarettes_declencheur FOREIGN KEY IF NOT EXISTS (declencheur_id) REFERENCES declencheurs (id) ON DELETE RESTRICT,
     ADD CONSTRAINT fk_cigarettes_moment FOREIGN KEY IF NOT EXISTS (moment_id) REFERENCES moments (id) ON DELETE RESTRICT;
