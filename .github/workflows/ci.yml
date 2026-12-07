@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, gd, openssl, mbstring
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: PHP syntax
+        run: find public src bin tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: JavaScript syntax
+        run: find public -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Shell syntax
+        run: bash -n bin/test.sh && bash -n bin/smoke-test.sh
+      - name: Unit tests (number rules, database tests are skipped without root)
+        run: php tests/run.php
+      - name: No em dash or en dash
+        run: "! grep -rlP '[\\x{2013}\\x{2014}]' src public bin db docs README.md CONTRIBUTING.md SECURITY.md"
