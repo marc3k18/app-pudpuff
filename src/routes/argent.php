@@ -48,7 +48,7 @@ if ($chemin === '/argent' && $post) {
     if ($jour < today() && empty($_POST['confirmer'])) {
         $eff = past_purchase_effect($jour, (int)$prix, (int)$f['nb_cigs'] * $qte);
         $l = '';
-        foreach ($eff as $x) $l .= '<tr><td>' . e(date_fr($x['jour'])) . '</td><td>' . e(money($x['avant'])) . '</td><td>' . e(money($x['apres'])) . '</td></tr>';
+        foreach ($eff as $x) $l .= '<tr><td>' . e(date_fr($x['jour'])) . '</td>' . ($x['avant'] === null ? '<td colspan="2"><small>sans saisie</small></td>' : '<td>' . e(money($x['avant'])) . '</td><td>' . e(money($x['apres'])) . '</td>') . '</tr>';
         $h = '<section class="bloc"><h1>Achat du ' . e(date_fr($jour, true)) . '</h1>'
             . '<p>' . e($qte . ' × ' . $f['nom']) . ' pour ' . e(money((int)$prix)) . '. Le coût par cigarette de ces journées déjà terminées va changer :</p>'
             . ($eff ? '<table class="tableau"><thead><tr><th>Jour</th><th>Économie avant</th><th>Économie après</th></tr></thead><tbody>' . $l . '</tbody></table>' : '<p>Aucune journée terminée n\'est touchée.</p>')
@@ -91,9 +91,10 @@ if ($chemin === '/argent') {
         . $ligne('Depuis le jour 1', $ra['depuis']['depense'], $eco($ra['depuis']['economie']))
         . ($ra['annee']['depense'] !== null
             ? $ligne('Sur un an, au rythme actuel', $ra['annee']['depense'], $eco($ra['annee']['economie']))
-            : '<tr><th scope="row">Sur un an</th><td colspan="2"><small>après 14 jours terminés (' . $ra['termines'] . ' pour l\'instant)</small></td></tr>')
+            : '<tr><th scope="row">Sur un an</th><td colspan="2"><small>après 14 jours terminés et notés (' . $ra['termines'] . ' pour l\'instant)</small></td></tr>')
         . '</tbody></table>'
         . '<p class="petit">Économie par rapport à ' . e(plural($ref, 'cigarette', 'cigarettes')) . ' par jour. La journée en cours compte dans « dépensé » seulement : son économie existe une fois la journée terminée.</p>'
+        . unknown_days_note()
         . '<p>Payé en achats depuis le jour 1 : <strong>' . e(money($ra['paye'])) . '</strong></p>'
         . '<p class="petit">C\'est ce qui est sorti de tes poches. Le reste du tableau suit ce que t\'as fumé.</p>'
         . '</section>';
@@ -109,7 +110,7 @@ if ($chemin === '/argent') {
             . line_chart([['nom' => 'Ce que t\'as dépensé', 'classe' => 'c-dep', 'valeurs' => $cumD], ['nom' => 'À ' . $ref . ' par jour, ça aurait coûté', 'classe' => 'c-ref', 'valeurs' => $cumR]], $et, 'Argent cumulé depuis le jour 1')
             . '<p class="petit">L\'écart entre les deux courbes, c\'est l\'économie par rapport à avant : ' . e(money(end($cumR) - end($cumD))) . '.</p>'
             . '<h3>Dépensé par semaine</h3>'
-            . bar_chart(array_map(fn($x) => intdiv((int)$x['fumees'], 100), $sem), array_map(fn($x) => intdiv((int)$x['permises'], 100), $sem), 'Dépensé par semaine, en dollars', array_map(fn($x) => 'sem. du ' . date_fr($x['debut']), $sem))
+            . bar_chart(array_map(fn($x) => intdiv((int)$x['fumees'], 100), $sem), array_map(fn($x) => intdiv((int)$x['permises'], 100), $sem), 'Dépensé par semaine, en dollars', array_map(fn($x) => 'sem. du ' . date_fr($x['debut']), $sem), null, [], 'À ' . $ref . ' par jour')
             . '<p class="legende"><span class="l-b">dépensé (en $)</span><span class="l-lim">à ' . $ref . ' par jour</span></p></section>';
     }
 

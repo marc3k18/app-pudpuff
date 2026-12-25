@@ -175,6 +175,8 @@ if ($post && $chemin === '/bilan/zero') {
     $j = (string)($_POST['jour'] ?? '');
     if (is_valid_date($j) && $j <= today() && smoked_on_day($j) === 0) {
         q('UPDATE plan_jours SET zero_confirme = 1 WHERE jour = ?', [$j]);
+        // A finished day that was unknown now counts
+        check_badges();
         flash('Bravo! Journée à zéro confirmée.');
     }
     redirect('/');
@@ -286,7 +288,8 @@ function zero_card(string $jour): string
     $quand = $jour === today() ? 'aujourd\'hui' : ($jour === add_days(today(), -1) ? 'hier' : 'le ' . date_fr($jour));
     return '<section class="carte carte-bilan"><h2>' . e(ucfirst($quand)) . ', rien de noté. C\'est bien zéro?</h2>'
         . form('/bilan/zero', '<input type="hidden" name="jour" value="' . e($jour) . '">' . button('Oui, zéro', 'btn'), 'form rangee')
-        . '<p><a class="btn secondaire" href="/plus/corriger?jour=' . e($jour) . '">' . icon('annuler', 20) . 'Corriger la journée</a></p></section>';
+        . '<p><a class="btn secondaire" href="/plus/corriger?jour=' . e($jour) . '">' . icon('annuler', 20) . 'Corriger la journée</a></p>'
+        . unknown_days_note($jour) . '</section>';
 }
 
 /** Main screen dialogs (double tap, timer, earlier). Filled in by app.js. The trigger no longer has a dialog (R31). */

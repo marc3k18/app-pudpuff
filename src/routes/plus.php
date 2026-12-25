@@ -13,6 +13,33 @@ if ($chemin === '/plus/changements') {
 
 /* ---------- Security: passkeys and password ---------- */
 
+// Adding a passkey gives lasting access: an open session is not enough, the user confirms who they are first
+if ($post && $chemin === '/confirmer/options') json_out(wa_reauth_options((int)account()['id']));
+
+if ($post && $chemin === '/confirmer/cle') {
+    try {
+        wa_login_verify(json_in(), 'reauth', (int)account()['id']);
+        $_SESSION['auth_at'] = time();
+        json_out(['ok' => true]);
+    } catch (Throwable $ex) {
+        json_out(['erreur' => wa_error_message($ex)], 400);
+    }
+}
+
+if ($post && $chemin === '/confirmer/mdp') {
+    if (($attente = login_delay()) > 0) json_out(['erreur' => too_many_attempts($attente)], 429);
+    $mdp = json_in()['mdp'] ?? '';
+    if (!account()['mdp_hash'] || !is_string($mdp) || !password_verify($mdp, (string)account()['mdp_hash'])) {
+        record_attempt(false);
+        json_out(['erreur' => 'Mot de passe actuel incorrect.'], 400);
+    }
+    record_attempt(true);
+    $_SESSION['auth_at'] = time();
+    json_out(['ok' => true]);
+}
+
+if ($post && str_starts_with($chemin, '/cle/ajout/') && !recently_confirmed()) json_out(['erreur' => 'Confirme d\'abord que c\'est bien toi.', 'confirmer' => true], 403);
+
 if ($post && $chemin === '/cle/ajout/options') json_out(wa_register_options(account()));
 
 if ($post && $chemin === '/cle/ajout/verifier') {
@@ -40,7 +67,9 @@ if ($post && $chemin === '/plus/securite/mdp') {
     $c = account();
     $ancien = (string)($_POST['ancien'] ?? '');
     $pw = (string)($_POST['mdp'] ?? '');
-    if ($c['mdp_hash'] && !password_verify($ancien, (string)$c['mdp_hash'])) {
+    if ($c['mdp_hash'] && ($attente = login_delay()) > 0) {
+        flash(too_many_attempts($attente));
+    } elseif ($c['mdp_hash'] && !password_verify($ancien, (string)$c['mdp_hash'])) {
         record_attempt(false);
         flash('Mot de passe actuel incorrect.');
     } elseif (($p = password_problem($pw)) !== null) {
@@ -50,6 +79,7 @@ if ($post && $chemin === '/plus/securite/mdp') {
     } else {
         q('UPDATE comptes SET mdp_hash = ? WHERE id = ?', [hash_password($pw), $c['id']]);
         bump_sessions((int)$c['id']);
+        record_attempt(true);
         flash('Mot de passe changé. Tes autres appareils devront se reconnecter.');
     }
     redirect('/plus/securite');
@@ -80,12 +110,16 @@ if ($chemin === '/plus/securite') {
     }
     $h .= '<p class="erreur" id="cle-erreur" hidden role="alert"></p>'
         . '<label class="champ" for="cle-nom"><span>Nom de l\'appareil</span><input id="cle-nom" type="text" maxlength="80" value="Mon cellulaire"></label>'
-        . '<button type="button" class="btn" id="cle-ajout">' . icon('cle') . ' Ajouter une clé d\'accès</button></section>';
+        . '<button type="button" class="btn" id="cle-ajout">' . icon('cle') . ' Ajouter une clé d\'accès</button>'
+        . '<div id="confirmer" class="carte" hidden><h3>Confirme que c\'est bien toi</h3><p>Avant d\'ajouter une clé d\'accès, utilise ' . ($cles ? 'une clé que t\'as déjà ou ton mot de passe actuel' : 'ton mot de passe actuel') . '.</p>'
+        . ($cles ? '<button type="button" class="btn" id="confirmer-cle">' . icon('cle') . ' Avec ma clé d\'accès</button>' : '')
+        . (account()['mdp_hash'] ? '<form class="form" id="confirmer-mdp">' . field('mdp', 'Mot de passe actuel', '', 'password', ['id' => 'confirmer-champ', 'autocomplete' => 'current-password', 'required' => true]) . button('Avec mon mot de passe', 'btn secondaire') . '</form>' : '')
+        . '</div></section>';
     $h .= '<section class="bloc"><h2>Mot de passe de secours</h2>'
         . form('/plus/securite/mdp', (account()['mdp_hash'] ? field('ancien', 'Mot de passe actuel', '', 'password', ['autocomplete' => 'current-password', 'required' => true]) : '')
             . field('mdp', 'Nouveau mot de passe', '', 'password', ['autocomplete' => 'new-password', 'required' => true])
             . field('mdp2', 'Encore une fois', '', 'password', ['autocomplete' => 'new-password', 'required' => true]) . button('Changer le mot de passe', 'btn secondaire'))
-        . '<p class="petit">Accès perdu? Sur le serveur : <code>php /var/www/pudpuff/bin/lien-acces.php</code> donne un nouveau lien, valide 24 heures.</p></section>';
+        . '<p class="petit">Accès perdu? Sur le serveur : <code>php ' . e(APP_ROOT) . '/bin/lien-acces.php</code> donne un nouveau lien, valide 24 heures.</p></section>';
     page('Sécurité', $h, '/plus');
 }
 

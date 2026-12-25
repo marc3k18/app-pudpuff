@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Started as a copy of the author's Tchin app and adapted: no include outside the app folder.
  */
 
-const APP_ROOT = '/var/www/pudpuff';
+define('APP_ROOT', dirname(__DIR__));
 const APP_NAME = "Pu d'Puff!";
 const ENV_FILE = '/etc/pudpuff/pudpuff.env';
 const STORAGE = APP_ROOT . '/storage';
@@ -239,6 +239,15 @@ function sign_in(int $uid): void
     $_SESSION['auth_at'] = time();
 }
 
+const CONFIRM_TTL = 600;
+
+/** True if the user proved who they are (sign-in, passkey or current password) in the last 10 minutes. */
+function recently_confirmed(): bool
+{
+    $il = time() - (int)($_SESSION['auth_at'] ?? 0);
+    return $il >= 0 && $il <= CONFIRM_TTL;
+}
+
 /** Invalidate every other session (after a password or passkey change). */
 function bump_sessions(int $uid): void
 {
@@ -248,10 +257,9 @@ function bump_sessions(int $uid): void
 
 /* ---------- Sign-in attempts: increasing delay ---------- */
 
-/** Seconds to wait before the next attempt from this IP address (0 if allowed). */
 /**
- * Wait before a sign-in attempt. Always per address; $global (R45) adds the brake across all addresses,
- * only called by the user name and password form: a passkey is never blocked by someone else.
+ * Seconds to wait before the next password attempt from this address (0 if allowed). $global (R45) adds the brake
+ * across all addresses, for the sign-in form only. A passkey is never held back.
  */
 function login_delay(bool $global = false): int
 {
@@ -269,6 +277,12 @@ function login_delay(bool $global = false): int
     $delai = $n >= $max ? 3600 : min(3600, 30 * (2 ** ($n - 3)));
     $reste = ts_utc((string)$r['d']) + $delai - time();
     return max(0, $reste);
+}
+
+function too_many_attempts(int $attente): string
+{
+    $m = (int)ceil($attente / 60);
+    return 'Trop d\'essais. Réessaie dans ' . $m . ($m >= 2 ? ' minutes.' : ' minute.');
 }
 
 function record_attempt(bool $ok): void

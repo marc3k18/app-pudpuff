@@ -11,6 +11,16 @@ const postJson = async (url, data) => {
   if (!r.ok) { const e = new Error(j.erreur || 'Erreur ' + r.status); e.status = r.status; e.data = j; throw e; }
   return j;
 };
+/** Send queued events in batches (the server reads 500 at most per request). onBatch gets each batch the server has handled, and its answer. */
+const sendEvents = async (file, onBatch) => {
+  let j = null;
+  for (let i = 0; i < file.length; i += 500) {
+    const lot = file.slice(i, i + 500);
+    j = await postJson('/api/evenements', { evenements: lot });
+    await onBatch(lot, j);
+  }
+  return j;
+};
 const plural = (n, un, plus) => n + ' ' + (Math.abs(n) >= 2 ? plus : un);
 const money = (c) => (c < 0 ? 'moins ' : '') + (Math.abs(c) / 100).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' $';
 const roundDiv = (n, d) => (n < 0 ? -1 : 1) * Math.floor((2 * Math.abs(n) + d) / (2 * d));
@@ -38,6 +48,19 @@ const duration = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m 
     box.textContent = e.name === 'NotAllowedError' ? 'Opération annulée ou expirée.' : (e.message || String(e));
   };
   const ok = !!(window.PublicKeyCredential && navigator.credentials);
+  /** Ask the device for a passkey; returns what the server needs to check it. */
+  const readKey = async (o) => {
+    o.challenge = toBuf(o.challenge);
+    o.allowCredentials = (o.allowCredentials || []).map((x) => ({ ...x, id: toBuf(x.id) }));
+    const c = await navigator.credentials.get({ publicKey: o });
+    return {
+      id: c.id,
+      clientDataJSON: toB64u(c.response.clientDataJSON),
+      authenticatorData: toB64u(c.response.authenticatorData),
+      signature: toB64u(c.response.signature),
+      userHandle: c.response.userHandle ? toB64u(c.response.userHandle) : null,
+    };
+  };
   const login = $('#cle-connexion');
   if (login && ok) {
     login.hidden = false;
@@ -46,20 +69,33 @@ const duration = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m 
       login.disabled = true;
       try {
         const o = await postJson('/cle/connexion/options');
-        o.challenge = toBuf(o.challenge);
-        const c = await navigator.credentials.get({ publicKey: o });
-        await postJson('/cle/connexion/verifier', {
-          id: c.id,
-          clientDataJSON: toB64u(c.response.clientDataJSON),
-          authenticatorData: toB64u(c.response.authenticatorData),
-          signature: toB64u(c.response.signature),
-          userHandle: c.response.userHandle ? toB64u(c.response.userHandle) : null,
-        });
+        await postJson('/cle/connexion/verifier', await readKey(o));
         location.href = '/';
       } catch (e) { showError(e); } finally { login.disabled = false; }
     });
   }
   const ajout = $('#cle-ajout');
+  const zone = $('#confirmer');
+  /** The server asks who it is first: show the choices. Once confirmed, the add button works again. */
+  const askConfirm = () => { zone.hidden = false; $('#cle-erreur').hidden = true; (zone.querySelector('button, input') || zone).focus(); };
+  const confirmed = () => { zone.hidden = true; $('#cle-erreur').hidden = false; $('#cle-erreur').textContent = 'C\'est confirmé. Touche encore « Ajouter une clé d\'accès ».'; ajout.focus(); };
+  if (zone) {
+    const cle = $('#confirmer-cle'), mdp = $('#confirmer-mdp');
+    if (cle && !ok) cle.hidden = true;
+    cle?.addEventListener('click', async () => {
+      cle.disabled = true;
+      try {
+        const o = await postJson('/confirmer/options');
+        await postJson('/confirmer/cle', await readKey(o));
+        confirmed();
+      } catch (e) { showError(e); } finally { cle.disabled = false; }
+    });
+    mdp?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const champ = $('#confirmer-champ');
+      try { await postJson('/confirmer/mdp', { mdp: champ.value }); champ.value = ''; confirmed(); } catch (e) { showError(e); }
+    });
+  }
   if (ajout) {
     if (!ok) { ajout.disabled = true; ajout.textContent = 'Cet appareil ne prend pas en charge les clés d\'accès'; }
     ajout.addEventListener('click', async () => {
@@ -73,6 +109,7 @@ const duration = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m 
         await postJson('/cle/ajout/verifier', { nom: $('#cle-nom')?.value || '', clientDataJSON: toB64u(c.response.clientDataJSON), attestationObject: toB64u(c.response.attestationObject) });
         location.reload();
       } catch (e) {
+        if (e.data?.confirmer && zone) { askConfirm(); return; }
         if (e.name === 'InvalidStateError') e = new Error('Cet appareil a déjà une clé d\'accès pour Pu d\'Puff!.');
         showError(e);
       } finally { ajout.disabled = false; }
@@ -161,18 +198,34 @@ document.addEventListener('click', (ev) => {
   f.addEventListener('submit', async (ev) => {
     if (confirme) return;
     ev.preventDefault();
-    let reste = 0;
+    let reste = 0, refus = [];
     const lu = await readQueue();
     if (lu && lu.out && lu.out.length) {
       try {
-        await postJson('/api/evenements', { evenements: lu.out });
-        await new Promise((ok) => { const t = lu.db.transaction('file', 'readwrite'); lu.out.forEach((x) => t.objectStore('file').delete(x.ordre)); t.oncomplete = ok; t.onerror = ok; });
-      } catch (_) { reste = lu.out.length; }
+        reste = lu.out.length;
+        await sendEvents(lu.out, async (lot, j) => {
+          // A refused event stays in the queue until the user decides: signing out erases it for good
+          const non = (j.resultats || []).filter((x) => x.resultat !== 'ok');
+          refus = refus.concat(non);
+          const garder = new Set(non.map((x) => x.uuid));
+          await new Promise((ok) => { const t = lu.db.transaction('file', 'readwrite'); lot.filter((x) => !garder.has(x.uuid)).forEach((x) => t.objectStore('file').delete(x.ordre)); t.oncomplete = ok; t.onerror = ok; });
+          reste -= lot.length;
+        });
+      } catch (_) { /* reste: what the server has not handled */ }
     }
-    if (!reste) { confirme = true; f.submit(); return; }
-    $('#deco-texte').textContent = 'Il reste ' + plural(reste, 'saisie pas encore envoyée', 'saisies pas encore envoyées') + '. Me déconnecter quand même? Elles seraient perdues.';
+    if (!reste && !refus.length) { confirme = true; f.submit(); return; }
+    if (!reste) $('#deco-texte').textContent = plural(refus.length, 'saisie n\'a pas été enregistrée', 'saisies n\'ont pas été enregistrées') + ' : ' + refus[0].resultat.replace(/\.$/, '') + '. Note ce qu\'il te faut dans Corriger une journée avant de partir. Me déconnecter quand même?';
+    else $('#deco-texte').textContent = 'Il reste ' + plural(reste, 'saisie pas encore envoyée', 'saisies pas encore envoyées') + '. Me déconnecter quand même? Elles seraient perdues.';
     $('#deco-reste').hidden = false;
   });
+})();
+
+// ---------- Unknown days: 0 in every empty box in one tap (nothing is sent before "Enregistrer") ----------
+(() => {
+  const b = $('#journees-zero');
+  if (!b) return;
+  b.hidden = false;
+  b.addEventListener('click', () => { b.form.querySelectorAll('input[type="number"]').forEach((x) => { if (x.value === '') x.value = '0'; }); });
 })();
 
 // ---------- Purchases: price prefilled from the format and quantity ----------
@@ -402,10 +455,12 @@ document.addEventListener('click', (ev) => {
     try {
       const file = await queueAll();
       if (!file.length) { await refresh(); return; }
-      const j = await postJson('/api/evenements', { evenements: file });
-      await queueRemove(file.map((x) => x.ordre));
       // R11: an event refused by the server does not disappear silently
-      const refused = (j.resultats || []).find((x) => x.resultat !== 'ok');
+      let refused = null;
+      const j = await sendEvents(file, async (lot, rep) => {
+        await queueRemove(lot.map((x) => x.ordre));
+        refused ||= (rep.resultats || []).find((x) => x.resultat !== 'ok');
+      });
       if (refused) banner('Une saisie n\'a pas été enregistrée : ' + refused.resultat, null, null, 10000);
       const reste = await queueAll();
       etat = applyQueue(j.etat, reste);

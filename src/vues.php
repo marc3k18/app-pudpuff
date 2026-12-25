@@ -6,8 +6,8 @@ declare(strict_types=1);
  * Strict CSP: no inline script, no inline style (no style attribute).
  */
 
-const VERSION_CSS = 27;
-const VERSION_JS = 14;
+const VERSION_CSS = 28;
+const VERSION_JS = 15;
 
 function security_headers(): void
 {
@@ -200,9 +200,10 @@ function plural(int $n, string $un, string $plusieurs): string
  * Small SVG bar chart (no inline style). $vals: values; $limites: target line (optional);
  * $etiquettes: one per bar; $courbe: moving average (R06); $reperes: [index => label] under the axis (R35, e.g. 6 h, 12 h, 18 h).
  * R35: maximum value written on the axis, each bar has data-e and data-v (the phone writes "label: value"
- * under the chart when tapped), over the target is hatched as well as coloured.
+ * under the chart when tapped), and the same values are in a folded table, for the keyboard and screen readers.
+ * $nomLimite: heading of the target column in that table. Over the target is hatched as well as coloured.
  */
-function bar_chart(array $vals, ?array $limites = null, string $titre = '', array $etiquettes = [], ?array $courbe = null, array $reperes = []): string
+function bar_chart(array $vals, ?array $limites = null, string $titre = '', array $etiquettes = [], ?array $courbe = null, array $reperes = [], string $nomLimite = 'Objectif'): string
 {
     $n = count($vals);
     if ($n === 0) return '<p class="vide">Pas encore de données.</p>';
@@ -238,7 +239,20 @@ function bar_chart(array $vals, ?array $limites = null, string $titre = '', arra
     } elseif ($etiquettes) {
         $s .= '<text class="t" x="0" y="' . ($h + 13) . '">' . e($etiquettes[0]) . '</text><text class="t" x="' . $w . '" y="' . ($h + 13) . '" text-anchor="end">' . e($etiquettes[$n - 1]) . '</text>';
     }
-    return $s . '</svg><figcaption class="graph-valeur petit" aria-live="polite">Touche une barre pour voir sa valeur.</figcaption></figure>';
+    $l = '';
+    foreach (array_values($vals) as $i => $v) $l .= '<tr><th scope="row">' . e((string)($etiquettes[$i] ?? $i + 1)) . '</th><td>' . e((string)$v) . '</td>' . ($limites !== null ? '<td>' . e((string)($limites[$i] ?? '')) . '</td>' : '') . '</tr>';
+    return $s . '</svg><figcaption class="graph-valeur petit" aria-live="polite">Touche une barre pour voir sa valeur.</figcaption>'
+        . '<details class="graph-table"><summary>Voir les valeurs en tableau</summary><table class="tableau"><caption class="visuel-cache">' . e($titre) . '</caption>'
+        . '<thead><tr><th scope="col">Moment</th><th scope="col">Valeur</th>' . ($limites !== null ? '<th scope="col">' . e($nomLimite) . '</th>' : '') . '</tr></thead><tbody>' . $l . '</tbody></table></details></figure>';
+}
+
+/** One line that says how many days are still unknown, with the link to fill them in. $sauf: a day already asked about on the page. */
+function unknown_days_note(string $sauf = ''): string
+{
+    $n = count(array_diff(unknown_days(), [$sauf]));
+    if ($n === 0) return '';
+    return '<p class="petit">' . e($sauf === '' ? plural($n, 'journée sans saisie ne compte pas encore', 'journées sans saisie ne comptent pas encore')
+        : plural($n, 'autre journée est sans saisie', 'autres journées sont sans saisie')) . '. <a href="/suivi#journees">Compléter</a></p>';
 }
 
 /**

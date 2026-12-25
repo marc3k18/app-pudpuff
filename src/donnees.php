@@ -333,15 +333,18 @@ function day_cost(string $jour): array
 
 /**
  * Finished days since the start, chronological, with smoked count and money.
- * Each row: jour, fumees, permises, reference, depense, sauve, saisies (recorded cigarettes), zero_confirme, pause.
+ * Each row: jour, fumees, permises, reference, depense, sauve, zero_confirme, pause, methode, inconnue.
+ * Unknown days (no entry, zero not confirmed) are left out unless $inconnues is true.
+ * $derniers: only the last rows, counted after unknown days are left out.
  */
-function finished_days(?int $derniers = null): array
+function finished_days(?int $derniers = null, bool $inconnues = false): array
 {
     $depart = start_date();
     if ($depart === '') return [];
     $rows = q('SELECT p.jour, p.permises, p.reference, p.prix_cents, p.nb_cigs, p.zero_confirme, p.pause, p.methode, COALESCE(c.n, 0) AS fumees
                FROM plan_jours p LEFT JOIN (SELECT jour, COUNT(*) AS n FROM cigarettes WHERE supprimee = 0 GROUP BY jour) c ON c.jour = p.jour
                WHERE p.termine = 1 AND p.jour >= ? ORDER BY p.jour', [$depart])->fetchAll();
+    if (!$inconnues) $rows = array_values(array_filter($rows, fn($r) => !is_unknown_day((int)$r['fumees'], (bool)$r['zero_confirme'])));
     if ($derniers !== null) $rows = array_slice($rows, -$derniers);
     $out = [];
     foreach ($rows as $r) {
@@ -349,15 +352,42 @@ function finished_days(?int $derniers = null): array
         $out[] = [
             'jour' => (string)$r['jour'], 'fumees' => (int)$r['fumees'], 'permises' => (int)$r['permises'], 'reference' => (int)$r['reference'],
             'depense' => $a['depense'], 'sauve' => $a['sauve'], 'zero_confirme' => (int)$r['zero_confirme'], 'pause' => (int)$r['pause'],
-            'methode' => (string)$r['methode'],
+            'methode' => (string)$r['methode'], 'inconnue' => is_unknown_day((int)$r['fumees'], (bool)$r['zero_confirme']),
         ];
     }
     return $out;
 }
 
+/** Finished days nobody answered for yet (no entry, zero not confirmed), chronological: list of dates. */
+function unknown_days(): array
+{
+    return array_column(array_filter(finished_days(null, true), fn($j) => $j['inconnue']), 'jour');
+}
+
+/**
+ * Fill in unknown days in one go. $nombres: [day => cigarettes smoked]; 0 confirms a zero.
+ * A day that is no longer unknown is left alone. Returns the number of days filled in.
+ */
+function fill_unknown_days(array $nombres): int
+{
+    return transaction(function () use ($nombres): int {
+        $faites = 0;
+        foreach (unknown_days() as $jour) {
+            $n = $nombres[$jour] ?? null;
+            if (!is_int($n) || $n < 0 || $n > 60) continue;
+            if ($n === 0) q('UPDATE plan_jours SET zero_confirme = 1 WHERE jour = ?', [$jour]);
+            else correction_add($jour, $n);
+            $faites++;
+        }
+        if ($faites) check_badges();
+        return $faites;
+    });
+}
+
 /**
  * Days (logical days) from day $a to day $b, chronological, with the smoked count recounted (R01).
  * A single query: plan_jours joined to the count of non-deleted cigarettes. Never a timestamp here.
+ * Unknown finished days are left out, target included: a forgotten day must not leave room in the week.
  */
 function period_days(string $a, string $b): array
 {
@@ -365,7 +395,7 @@ function period_days(string $a, string $b): array
     return array_map(fn($r) => ['jour' => (string)$r['jour'], 'fumees' => (int)$r['fumees'], 'permises' => (int)$r['permises'], 'termine' => (int)$r['termine']],
         q('SELECT p.jour, p.permises, p.termine, COALESCE(c.n, 0) AS fumees
            FROM plan_jours p LEFT JOIN (SELECT jour, COUNT(*) AS n FROM cigarettes WHERE supprimee = 0 AND jour BETWEEN ? AND ? GROUP BY jour) c ON c.jour = p.jour
-           WHERE p.jour BETWEEN ? AND ? ORDER BY p.jour', [$a, $b, $a, $b])->fetchAll());
+           WHERE p.jour BETWEEN ? AND ? AND (p.termine = 0 OR p.zero_confirme = 1 OR COALESCE(c.n, 0) > 0) ORDER BY p.jour', [$a, $b, $a, $b])->fetchAll());
 }
 
 function week_start(): int { return setting('semaine_debut') === '0' ? 0 : 1; }
@@ -439,24 +469,24 @@ function cost_origin(): array
     return ['prix' => $c['prix'], 'nb' => $c['nb'], 'achat' => $a ?: null];
 }
 
-/** Effect of a purchase entered with a past date: finished days affected, before and after. */
+/** Effect of a purchase entered with a past date: finished days affected, before and after (null savings for an unknown day). */
 function past_purchase_effect(string $jour, int $prixTotal, int $nb): array
 {
     $suivant = q('SELECT MIN(jour) FROM achats WHERE jour > ?', [$jour])->fetchColumn();
     $fin = $suivant ? add_days((string)$suivant, -1) : add_days(today(), -1);
     $out = [];
-    foreach (finished_days() as $j) {
+    foreach (finished_days(null, true) as $j) {
         if ($j['jour'] < $jour || $j['jour'] > $fin) continue;
         $l = plan_row($j['jour']);
         $apres = money_of_day($j['fumees'], $j['reference'], $prixTotal, $nb);
-        $out[] = ['jour' => $j['jour'], 'avant' => $j['sauve'], 'apres' => $apres['sauve'], 'prix_avant' => (int)$l['prix_cents'], 'nb_avant' => (int)$l['nb_cigs']];
+        $out[] = ['jour' => $j['jour'], 'avant' => $j['inconnue'] ? null : $j['sauve'], 'apres' => $j['inconnue'] ? null : $apres['sauve'], 'prix_avant' => (int)$l['prix_cents'], 'nb_avant' => (int)$l['nb_cigs']];
     }
     return $out;
 }
 
 /**
  * R17: effect of a carton price entered with a past date. Finished days whose cost would change
- * (those with no earlier purchase that this price would affect), with savings before and after.
+ * (those with no earlier purchase that this price would affect), with savings before and after (null for an unknown day).
  */
 function past_price_effect(string $effet, int $prixCents): array
 {
@@ -466,12 +496,13 @@ function past_price_effect(string $effet, int $prixCents): array
     $achats = purchases_for_cost();
     $nbC = setting_int('nb_cartouche');
     $out = [];
-    foreach (finished_days() as $j) {
+    foreach (finished_days(null, true) as $j) {
         if ($j['jour'] < $effet) continue;
         $l = plan_row($j['jour']);
         $c = cost_of_day($j['jour'], $achats, $hist, $nbC);
         if ($c['prix'] === (int)$l['prix_cents'] && $c['nb'] === (int)$l['nb_cigs']) continue;
-        $out[] = ['jour' => $j['jour'], 'avant' => $j['sauve'], 'apres' => money_of_day($j['fumees'], $j['reference'], $c['prix'], $c['nb'])['sauve']];
+        $out[] = ['jour' => $j['jour'], 'avant' => $j['inconnue'] ? null : $j['sauve'],
+            'apres' => $j['inconnue'] ? null : money_of_day($j['fumees'], $j['reference'], $c['prix'], $c['nb'])['sauve']];
     }
     return $out;
 }
