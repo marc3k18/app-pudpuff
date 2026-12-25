@@ -668,8 +668,10 @@ function best_7_day_average(array $jours): ?array
     foreach ($j as $i => $x) {
         $somme += (int)$x['fumees'];
         if ($i >= 7) $somme -= (int)$j[$i - 7]['fumees'];
-        if ($i >= 6 && ($best === null || $somme < $best['somme'])) $best = ['somme' => $somme, 'fin' => $x['jour']];
+        // 7 days in a row only: an unknown day in between would make the average look better than it was
+        if ($i >= 6 && days_between((string)$j[$i - 6]['jour'], (string)$x['jour']) === 6 && ($best === null || $somme < $best['somme'])) $best = ['somme' => $somme, 'fin' => $x['jour']];
     }
+    if ($best === null) return null;
     return ['moyenne' => $best['somme'] / 7, 'fin' => $best['fin'], 'debut' => add_days($best['fin'], -6)];
 }
 
@@ -707,7 +709,29 @@ function best_streak(array $jours): int
 }
 
 /**
+ * A finished day with no cigarette is only a zero once the user said so; until then nobody knows what happened,
+ * so it must not count anywhere (savings, streaks, averages, weeks, milestones).
+ */
+function is_unknown_day(int $fumees, bool $zeroConfirme): bool
+{
+    return $fumees === 0 && !$zeroConfirme;
+}
+
+/** Push: try again only when no device got the message and at least one failure looks temporary (no double message). */
+function should_retry_push(int $reussis, int $temporaires): bool
+{
+    return $reussis === 0 && $temporaires > 0;
+}
+
+/** True for a failure worth another try: no answer (0), too many requests, or an error on the push service side. */
+function is_temporary_push_failure(int $code): bool
+{
+    return $code === 0 || $code === 429 || $code >= 500;
+}
+
+/**
  * Badges reached. $jours: chronological finished days ['jour', 'fumees', 'permises', 'sauve'].
+ * Unknown days are not in the list: they neither count in a streak nor break it. 'cartouche' needs days in a row.
  * $defs: [['id', 'type', 'seuil']]; types: serie, cartouche, sauve, palier, zero, baisse (R26), periode (R26).
  * $periodes: closed cartons ['jour1', 'duree', 'ferme_le'] (type periode).
  * Returns [id => day it was reached].
@@ -730,6 +754,7 @@ function badges_reached(array $jours, array $defs, int $nbCartouche, ?int $permi
             case 'cartouche':
                 $n = count($jours);
                 for ($i = $seuil - 1; $seuil > 0 && $i < $n; $i++) {
+                    if (days_between((string)$jours[$i - $seuil + 1]['jour'], (string)$jours[$i]['jour']) !== $seuil - 1) continue;
                     $tot = 0;
                     for ($x = $i - $seuil + 1; $x <= $i; $x++) $tot += (int)$jours[$x]['fumees'];
                     if ($tot <= $nbCartouche) { $quand = $jours[$i]['jour']; break; }

@@ -2,9 +2,18 @@
 declare(strict_types=1);
 // Pu d'Puff! changelog, shown in the app (in French). The first entry gives APP_VERSION; the CACHE name in public/sw.js must contain pudpuff-v followed by this version.
 
-const APP_VERSION = '1.2.2';
+const APP_VERSION = '1.3.0';
 
 const CHANGELOG = [
+    ['1.3.0', '2026-12-25', [
+        'Une journée sans saisie ne compte plus comme un zéro : elle reste en dehors des chiffres tant que tu n\'as pas répondu.',
+        'Suivi : complète plusieurs journées sans saisie d\'un coup.',
+        'Ta clé d\'accès marche toujours, même quand le mot de passe est bloqué après trop d\'essais.',
+        'Avant de te déconnecter, l\'appli t\'avertit si une saisie n\'a pas pu être enregistrée.',
+        'Ajouter une clé d\'accès demande de confirmer que c\'est bien toi.',
+        'Graphiques : les valeurs se lisent aussi en tableau.',
+        'Une notification qui n\'a pas pu partir est réessayée pendant quelques minutes.',
+    ]],
     ['1.2.2', '2026-12-07', [
         'Ménage du code en coulisses : rien ne change à l\'écran.',
     ]],

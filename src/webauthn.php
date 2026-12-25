@@ -205,6 +205,13 @@ function wa_login_options(): array
     return ['challenge' => wa_new_challenge('auth'), 'rpId' => wa_rp_id(), 'allowCredentials' => [], 'userVerification' => 'required', 'timeout' => 60000];
 }
 
+/** Confirm again before a sensitive change: only the keys of this user are offered. */
+function wa_reauth_options(int $uid): array
+{
+    $cles = array_map(fn($r) => ['type' => 'public-key', 'id' => $r['cred_id']], q('SELECT cred_id FROM cles_acces WHERE compte_id = ?', [$uid])->fetchAll());
+    return ['challenge' => wa_new_challenge('reauth'), 'rpId' => wa_rp_id(), 'allowCredentials' => $cles, 'userVerification' => 'required', 'timeout' => 60000];
+}
+
 /** Returns the user id if the passkey is valid.
  * $purpose: 'auth' (sign-in) or 'reauth' (confirm again). $mustBe: the key must belong to this user. */
 function wa_login_verify(array $in, string $purpose = 'auth', ?int $mustBe = null): int

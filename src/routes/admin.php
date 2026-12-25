@@ -182,7 +182,7 @@ if ($post && $chemin === '/admin/prix') {
     if ($d < today() && empty($_POST['confirmer'])) {
         $eff = past_price_effect($d, $p);
         $l = '';
-        foreach ($eff as $x) $l .= '<tr><td>' . e(date_fr($x['jour'])) . '</td><td>' . e(money($x['avant'])) . '</td><td>' . e(money($x['apres'])) . '</td></tr>';
+        foreach ($eff as $x) $l .= '<tr><td>' . e(date_fr($x['jour'])) . '</td>' . ($x['avant'] === null ? '<td colspan="2"><small>sans saisie</small></td>' : '<td>' . e(money($x['avant'])) . '</td><td>' . e(money($x['apres'])) . '</td>') . '</tr>';
         $h = '<section class="bloc"><h1>Prix de cartouche à partir du ' . e(date_fr($d, true)) . '</h1>'
             . '<p>' . e(money($p)) . ' la cartouche. ' . ($eff ? 'Le coût de ces journées déjà terminées va changer :' : 'Aucune journée terminée n\'est touchée : un achat noté fixe déjà leur coût.') . '</p>'
             . ($eff ? '<table class="tableau"><thead><tr><th>Jour</th><th>Économie avant</th><th>Économie après</th></tr></thead><tbody>' . $l . '</tbody></table>' : '')

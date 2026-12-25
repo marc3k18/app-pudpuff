@@ -15,7 +15,7 @@ if ($chemin === '/connexion') {
     if ($post) {
         $attente = login_delay(true);
         if ($attente > 0) {
-            $erreur = 'Trop d\'essais. Réessaie dans ' . plural((int)ceil($attente / 60), 'minute', 'minutes') . '. Ta clé d\'accès marche encore.';
+            $erreur = too_many_attempts($attente) . ' Ta clé d\'accès marche encore.';
         } else {
             $pw = (string)($_POST['mdp'] ?? '');
             $nom = trim((string)($_POST['nom'] ?? ''));
@@ -37,9 +37,9 @@ if ($chemin === '/connexion') {
     $existe = (bool)q('SELECT 1 FROM comptes LIMIT 1')->fetchColumn();
     $corps = '<section class="accueil-connexion">' . logo(200, 'logo-grand')
         . '<h1 class="visuel-cache">' . e(APP_NAME) . '</h1>'
-        . (($_GET['sortie'] ?? '') === '1' ? '<p class="flash" role="status">Tu es déconnecté. Les données de ce téléphone sont effacées. Les notifications de cet appareil sont arrêtées : réactive-les dans Plus après ta prochaine connexion.</p>' : '');
+        . (($_GET['sortie'] ?? '') === '1' ? '<p class="flash" role="status">Tu es déconnecté. Les données de ce téléphone sont effacées. Les notifications de cet appareil sont arrêtées : après ta prochaine connexion, réactive-les dans le menu en haut à droite, Notifications.</p>' : '');
     if (!$existe) {
-        $corps .= '<p>Le compte n\'est pas encore créé. Sur le serveur, lance <code>php /var/www/pudpuff/bin/lien-acces.php</code> et ouvre le lien qu\'il donne.</p>';
+        $corps .= '<p>Le compte n\'est pas encore créé. Sur le serveur, lance <code>php ' . e(APP_ROOT) . '/bin/lien-acces.php</code> et ouvre le lien qu\'il donne.</p>';
     } else {
         $corps .= '<p class="erreur" id="cle-erreur"' . ($erreur === '' ? ' hidden' : '') . ' role="alert">' . e($erreur) . '</p>'
             . '<button type="button" class="btn grand" id="cle-connexion" hidden>' . icon('cle') . ' Entrer avec ma clé d\'accès</button>'
@@ -50,20 +50,20 @@ if ($chemin === '/connexion') {
     page('Connexion', $corps . '</section>', '', ['sans_nav' => true, 'classe' => 'page-connexion']);
 }
 
+// No brake here: a passkey cannot be guessed, and it is the way in when the password form is locked.
+// A refused key is only logged: it must not lock the password form either.
 if ($post && $chemin === '/cle/connexion/options') {
-    if (login_delay() > 0) json_out(['erreur' => 'Trop d\'essais. Réessaie plus tard.'], 429);
     json_out(wa_login_options());
 }
 
 if ($post && $chemin === '/cle/connexion/verifier') {
-    if (login_delay() > 0) json_out(['erreur' => 'Trop d\'essais. Réessaie plus tard.'], 429);
     try {
         $uid = wa_login_verify(json_in());
         record_attempt(true);
         sign_in($uid);
         json_out(['ok' => true]);
     } catch (Throwable $ex) {
-        record_attempt(false);
+        error_log('pudpuff : clé d\'accès refusée depuis ' . client_ip());
         json_out(['erreur' => wa_error_message($ex)], 400);
     }
 }
@@ -72,7 +72,7 @@ if (preg_match('~^/acces/([A-Za-z0-9_-]+)$~', $chemin, $m)) {
     $jeton = $m[1];
     $lien = is_valid_link($jeton);
     if (!$lien) {
-        page('Lien d\'accès', '<section class="accueil-connexion">' . logo(120, 'logo-grand') . '<h1>Ce lien ne marche plus</h1><p>Il a déjà servi ou il a plus de 24 heures. Sur le serveur, lance <code>php /var/www/pudpuff/bin/lien-acces.php</code> pour en avoir un nouveau.</p></section>', '', ['sans_nav' => true, 'classe' => 'page-connexion']);
+        page('Lien d\'accès', '<section class="accueil-connexion">' . logo(120, 'logo-grand') . '<h1>Ce lien ne marche plus</h1><p>Il a déjà servi ou il a plus de 24 heures. Sur le serveur, lance <code>php ' . e(APP_ROOT) . '/bin/lien-acces.php</code> pour en avoir un nouveau.</p></section>', '', ['sans_nav' => true, 'classe' => 'page-connexion']);
     }
     $erreur = '';
     if ($post) {

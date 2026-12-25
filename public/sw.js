@@ -1,10 +1,16 @@
 // Pu d'Puff! service worker: cached app shell (offline), notifications.
-const CACHE = 'pudpuff-v1.2.2';
-const STATIC = ['/app.css?v=27', '/app.js?v=14', '/bricolage.woff2'];
+const CACHE = 'pudpuff-v1.3.0';
+const STATIC = ['/app.css?v=28', '/app.js?v=15', '/bricolage.woff2'];
 const COQUILLE = '/';
 
+/** Keep the day screen for offline use, never the sign-in page it redirects to when signed out. */
+const saveShell = async (c) => {
+  const r = await fetch(COQUILLE, { credentials: 'same-origin' });
+  if (r.ok && !r.redirected) await c.put(COQUILLE, r);
+};
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(STATIC.concat([COQUILLE]))).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all([c.addAll(STATIC), saveShell(c)])).then(() => self.skipWaiting()).catch(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

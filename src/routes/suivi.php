@@ -12,11 +12,44 @@ function zero_step_chosen(): bool
     return false;
 }
 
+/** Form to fill in the unknown days, most recent first (60 at most at a time). Empty string if there are none. */
+function unknown_days_form(array $jours): string
+{
+    if (!$jours) return '';
+    $liste = array_slice(array_reverse($jours), 0, 60);
+    $lignes = '';
+    foreach ($liste as $j) {
+        $lignes .= '<li><label for="n-' . e($j) . '">' . e(date_fr($j, true)) . '</label>'
+            . '<input id="n-' . e($j) . '" name="n[' . e($j) . ']" type="number" inputmode="numeric" min="0" max="60" placeholder="?"></li>';
+    }
+    return '<section class="bloc" id="journees"><h2 class="t-ic">' . icon('annuler') . 'Journées sans saisie</h2>'
+        . '<p>' . e(plural(count($jours), 'journée sans saisie ne compte', 'journées sans saisie ne comptent')) . ' nulle part tant que tu n\'as pas dit ce qu\'il en est.</p>'
+        . '<details class="element"' . (count($jours) <= 3 ? ' open' : '') . '><summary>Compléter mes journées</summary>'
+        . '<p class="petit">Écris combien t\'en as fumé, ou 0 si c\'était vraiment zéro. Une case vide reste sans réponse.</p>'
+        . form('/suivi/journees', '<ul class="journees">' . $lignes . '</ul>'
+            . (count($jours) > count($liste) ? '<p class="petit">Les plus anciennes apparaîtront ensuite.</p>' : '')
+            . '<button type="button" class="lien" id="journees-zero" hidden>Mettre 0 dans les cases vides</button>'
+            . button('Enregistrer', 'btn'))
+        . '</details></section>';
+}
+
 // R32: old URL /progres, redirected (keeping the chart window if any)
 if ($chemin === '/progres') redirect('/suivi' . (isset($_GET['fenetre']) && ctype_digit((string)$_GET['fenetre']) ? '?fenetre=' . (int)$_GET['fenetre'] : ''));
 
+// Unknown days filled in from the list in Suivi: an empty box leaves the day unknown
+if ($post && $chemin === '/suivi/journees') {
+    $nombres = [];
+    foreach (is_array($_POST['n'] ?? null) ? $_POST['n'] : [] as $j => $n) {
+        if (is_string($n) && preg_match('~^\d{1,2}$~', trim($n))) $nombres[(string)$j] = (int)$n;
+    }
+    $faites = fill_unknown_days($nombres);
+    flash($faites ? plural($faites, 'journée complétée', 'journées complétées') . '.' : 'Rien de changé.');
+    redirect('/suivi' . (unknown_days() ? '#journees' : ''));
+}
+
 if ($chemin === '/suivi') {
     $jours = finished_days();
+    $inconnues = unknown_days();
     $fen = max(1, setting_int('fenetre_moyenne'));
     $ref = setting_int('reference');
     $reg = regularity($jours, 7);
@@ -24,13 +57,14 @@ if ($chemin === '/suivi') {
     $evitees = array_sum(array_map(fn($j) => $j['reference'] - $j['fumees'], $jours));
 
     $h = '<section class="bloc tete-progres"><h1>Ton suivi</h1>';
-    if ($jours === []) $h .= '<p class="vide">Les chiffres apparaissent après ta première journée terminée.</p>';
+    if ($jours === []) $h .= '<p class="vide">Les chiffres apparaissent après ta première journée terminée' . ($inconnues ? ' et notée' : '') . '.</p>';
     $h .= '<dl class="chiffres-cles">'
         . '<div><dt>Cigarettes évitées</dt><dd>' . e((string)$evitees) . '</dd><dd class="petit">par rapport à ' . e((string)$ref) . ' par jour</dd></div>'
-        . '<div><dt>Dans l\'objectif</dt><dd>' . e($reg[0] . ' sur ' . $reg[1]) . '</dd><dd class="petit">' . e($reg[1] <= 1 ? 'jour terminé' : 'derniers jours') . '</dd></div>'
+        . '<div><dt>Dans l\'objectif</dt><dd>' . e($reg[0] . ' sur ' . $reg[1]) . '</dd><dd class="petit">' . e($reg[1] <= 1 ? 'jour noté' : 'derniers jours notés') . '</dd></div>'
         . ($serie >= 2 ? '<div><dt>Série en cours</dt><dd>' . e(plural($serie, 'jour', 'jours')) . '</dd></div>' : '')
         . (best_streak($jours) >= 1 ? '<div><dt>Meilleure série</dt><dd>' . e(plural(best_streak($jours), 'jour', 'jours')) . '</dd></div>' : '')
-        . '</dl></section>';
+        . '</dl></section>'
+        . unknown_days_form($inconnues);
 
     // R01: the current week and the last 12 weeks
     $sc = current_week();
@@ -41,7 +75,7 @@ if ($chemin === '/suivi') {
             . ($sc['jours_restants'] > 0 ? ', soit ' . e(plural($sc['par_jour'], 'par jour', 'par jour')) . ' en moyenne' : '') . '.'
             : e(plural(-$sc['reste'], 'de plus que la limite de la semaine', 'de plus que la limite de la semaine')) . '.')
         . ' Au rythme actuel, la semaine finirait autour de ' . e((string)$sc['projection']) . '.</p>'
-        . '<p class="petit">Du ' . e(date_fr($sc['debut'])) . ' au ' . e(rtrim(date_fr($sc['fin']), '.')) . '. La limite est la somme de tes objectifs de chaque jour.</p>';
+        . '<p class="petit">Du ' . e(date_fr($sc['debut'])) . ' au ' . e(rtrim(date_fr($sc['fin']), '.')) . '. La limite est la somme de tes objectifs de chaque jour' . ($inconnues ? ', sans les journées sans saisie' : '') . '.</p>';
     $passees = past_weeks(12);
     if ($passees) {
         $h .= '<details class="element"><summary>Les semaines d\'avant</summary><table class="tableau"><thead><tr><th>Semaine du</th><th>Fumées</th><th>Limite</th><th>Écart</th></tr></thead><tbody>';
@@ -56,11 +90,13 @@ if ($chemin === '/suivi') {
     $fenetres = [30, 90, 365];
     $g = (int)($_GET['fenetre'] ?? 0);
     if (!in_array($g, $fenetres, true)) $g = in_array(setting_int('fenetre_graphique'), $fenetres, true) ? setting_int('fenetre_graphique') : 30;
-    $derniers = array_slice($jours, -$g);
+    // By date, not by count: with unknown days left out, the last 30 rows could go back much further than 30 days
+    $depuisJour = add_days(today(), -$g);
+    $derniers = array_values(array_filter($jours, fn($j) => $j['jour'] >= $depuisJour));
     $choix = implode('', array_map(fn($f) => '<a href="/suivi?fenetre=' . $f . '#tendances"' . ($f === $g ? ' aria-current="true"' : '') . '>' . $f . ' jours</a>', $fenetres));
     $h .= '<section class="bloc" id="tendances"><h2 class="t-ic">' . icon('courbe') . 'Tendance</h2><nav class="onglets" aria-label="Période du graphique">' . $choix . '</nav>';
     if ($g === 30) {
-        $h .= bar_chart(array_column($derniers, 'fumees'), array_column($derniers, 'permises'), 'Fumées et objectif par jour, ' . count($derniers) . ' derniers jours', array_map(fn($j) => date_fr($j['jour']), $derniers), moving_average(array_column($derniers, 'fumees'), 7))
+        $h .= bar_chart(array_column($derniers, 'fumees'), array_column($derniers, 'permises'), 'Fumées et objectif par jour, ' . plural(count($derniers), 'jour noté', 'jours notés'), array_map(fn($j) => date_fr($j['jour']), $derniers), moving_average(array_column($derniers, 'fumees'), 7))
             . '<p class="legende"><span class="l-b">fumées</span><span class="l-lim">objectif</span><span class="l-moy">moyenne sur 7 jours</span><span class="l-trop">au-dessus</span></p>';
     } else {
         $sem = aggregate_by_week($derniers, week_start());
@@ -130,14 +166,7 @@ if ($chemin === '/suivi') {
     }
 
     $zeroOk = array_filter($jours, fn($j) => $j['fumees'] === 0 && $j['zero_confirme']);
-    $zeroNon = array_filter($jours, fn($j) => $j['fumees'] === 0 && !$j['zero_confirme']);
-    $h .= '<section class="bloc"><h2 class="t-ic">' . icon('zero') . 'Journées à zéro</h2><p>' . e(plural(count($zeroOk), 'journée confirmée', 'journées confirmées')) . ', ' . e(plural(count($zeroNon), 'journée sans saisie', 'journées sans saisie')) . '.</p>';
-    if ($zeroNon) {
-        $h .= '<p class="petit">Une journée sans saisie compte comme zéro. Si c\'est un oubli, corrige-la :</p><ul class="liste-simple">';
-        foreach (array_slice(array_reverse($zeroNon), 0, 10) as $j) $h .= '<li>' . e(date_fr($j['jour'], true)) . ' <a href="/plus/corriger?jour=' . e($j['jour']) . '">Corriger</a> <a href="/?bilan=' . e($j['jour']) . '">Confirmer zéro</a></li>';
-        $h .= '</ul>';
-    }
-    $h .= '</section>';
+    $h .= '<section class="bloc"><h2 class="t-ic">' . icon('zero') . 'Journées à zéro</h2><p>' . e(plural(count($zeroOk), 'journée confirmée', 'journées confirmées')) . '.</p></section>';
 
     $b = q('SELECT b.id, b.nom, b.description, o.jour FROM badges b LEFT JOIN badges_obtenus o ON o.badge_id = b.id WHERE b.actif = 1 OR o.badge_id IS NOT NULL ORDER BY b.ordre, b.id')->fetchAll();
     $h .= '<section class="bloc" id="etapes"><h2 class="t-ic">' . icon('coeur') . 'Étapes</h2><ul class="badges">';

@@ -65,7 +65,7 @@ function read_params(string $m, array $in, int $permisAuj): array
         case 'F':
             $p = ['n' => $i('n', 1, 90), 'palier' => $i('palier', 0, 80)];
             if (in_array(null, $p, true)) return [null, 'Vérifie les valeurs.'];
-            if (!active_moments()) return [null, 'Ajoute d\'abord tes moments dans Plus, Administration, Moments.'];
+            if (!active_moments()) return [null, 'Ajoute d\'abord tes moments dans le menu en haut à droite, Administration, Moments.'];
             break;
         case 'H':
             break;
@@ -88,7 +88,7 @@ function method_form(string $m, array $v, int $permisAuj): string
         'C' => field('cible', 'Palier cible', (string)($v['cible'] ?? $pal), 'number', ['min' => '0', 'max' => (string)$permisAuj]) . field('date', 'Date cible', (string)($v['date'] ?? add_days(today(), 30)), 'date', ['min' => add_days(today(), 2)]),
         'D' => field('depart', 'Intervalle de départ (minutes)', (string)($v['depart'] ?? start_interval_d($eveil, $permisAuj)), 'number', ['min' => '5', 'max' => '720']) . field('ajout', 'Ajout par jour (minutes)', (string)($v['ajout'] ?? '5'), 'number', ['min' => '0', 'max' => '60']) . field('max_int', 'Intervalle maximal (minutes)', (string)($v['max_int'] ?? '240'), 'number', ['min' => '5', 'max' => '1440']) . field('palier', 'Palier final (1 ou plus)', (string)max(1, (int)$pal), 'number', ['min' => '1', 'max' => '80']),
         'F' => field('n', 'Un retrait tous les combien de jours', (string)($v['n'] ?? '3'), 'number', ['min' => '1', 'max' => '90']) . field('palier', 'Palier final', $pal, 'number', ['min' => '0', 'max' => '80']),
-        'H' => '<p>Durée cible par cartouche, ajout de jours et plafond : dans Plus, Administration.</p>',
+        'H' => '<p>Durée cible par cartouche, ajout de jours et plafond : dans le menu en haut à droite, Administration.</p>',
         default => '',
     };
     if (!in_array($m, ['D', 'F'], true)) $f .= checkbox('horaire', 'Horaire planifié : répartir mes cigarettes dans la journée', !empty($v['horaire']));

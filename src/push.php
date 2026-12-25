@@ -76,7 +76,6 @@ function push_one(array $s, array $msg): int
         ]);
         curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
         if ($code === 404 || $code === 410) q('DELETE FROM abonnements_push WHERE id = ?', [$s['id']]);
         return $code;
     } catch (Throwable $ex) {
@@ -85,13 +84,15 @@ function push_one(array $s, array $msg): int
     }
 }
 
-/** Send to every subscribed device. Returns the number of successes. */
-function push_all(string $titre, string $texte, string $url = '/'): int
+/** Send to every subscribed device. Returns the number of successes; $temporaires: failures worth another try. */
+function push_all(string $titre, string $texte, string $url = '/', ?int &$temporaires = null): int
 {
     $n = 0;
+    $temporaires = 0;
     foreach (q('SELECT id, endpoint, p256dh, auth FROM abonnements_push')->fetchAll() as $s) {
         $c = push_one($s, ['title' => $titre, 'body' => $texte, 'url' => $url]);
         if ($c >= 200 && $c < 300) $n++;
+        elseif (is_temporary_push_failure($c)) $temporaires++;
     }
     return $n;
 }

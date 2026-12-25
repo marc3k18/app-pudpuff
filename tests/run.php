@@ -269,6 +269,17 @@ $m7 = best_7_day_average($j21);
 assert_equal('meilleure moyenne sur 7 jours : 68 / 7, du 9 au 15 nov.', [round(68 / 7, 4), '2026-11-09', '2026-11-15'], [round($m7['moyenne'], 4), $m7['debut'], $m7['fin']]);
 assert_equal('moins de 7 jours : rien', null, best_7_day_average(array_slice($j21, 0, 6)));
 
+$trou = array_values(array_filter($j21, fn($j) => $j['jour'] !== '2026-11-12'));
+$m7t = best_7_day_average($trou);
+check('un jour inconnu : la meilleure moyenne prend 7 jours de suite', $m7t === null || days_between($m7t['debut'], $m7t['fin']) === 6 && ($m7t['debut'] > '2026-11-12' || $m7t['fin'] < '2026-11-12'));
+$jbt = array_values(array_filter($jb, fn($j) => $j['jour'] !== '2026-12-05'));
+assert_equal('un jour inconnu : la série continue sans le compter, la cartouche de 13 jours de suite n\'est pas acquise', [1 => '2026-12-08'], badges_reached($jbt, [['id' => 1, 'type' => 'serie', 'seuil' => 7], ['id' => 2, 'type' => 'cartouche', 'seuil' => 13]], 200, 14));
+assert_equal('jour inconnu : 0 non confirmé seulement', [true, false, false], [is_unknown_day(0, false), is_unknown_day(0, true), is_unknown_day(3, false)]);
+
+section('notifications réessayées');
+assert_equal('réessai : seulement si aucun appareil joint et une panne passagère', [true, false, false], [should_retry_push(0, 1), should_retry_push(1, 1), should_retry_push(0, 0)]);
+assert_equal('panne passagère : sans réponse, 429 et 5xx', [true, true, true, false, false], array_map('is_temporary_push_failure', [0, 429, 503, 403, 410]));
+
 section('R15 argent');
 $j7 = array_fill(0, 7, ['depense' => money_of_day(14, 20, 12000, 200)['depense'], 'sauve' => money_of_day(14, 20, 12000, 200)['sauve']]);
 assert_equal('7 jours à 14, cartouche à 120,00 $ : 58,80 $ dépensés, 25,20 $ d\'économie', ['depense' => 5880, 'economie' => 2520], money_sum($j7));
@@ -454,8 +465,17 @@ if (!$racine) {
         assert_equal('prolongation : k gelé', (int)plan_row('2026-11-05')['k'] + 1, (int)plan_row('2026-11-06')['k']);
 
         section('12. jour sans saisie');
+        $zeros = fn() => (int)q("SELECT COUNT(*) FROM badges_obtenus b JOIN badges d ON d.id = b.badge_id WHERE d.type = 'zero'")->fetchColumn();
+        $avantEco = money_summary()['depuis']['economie'];
+        check('jour sans saisie (4 nov.) : inconnu, absent des journées comptées', !in_array('2026-11-04', array_column(finished_days(), 'jour'), true) && in_array('2026-11-04', unknown_days(), true));
+        assert_equal('jour inconnu : pas d\'étape « premier jour sans cigarette »', 0, $zeros());
+        $effI = array_column(past_price_effect('2026-11-05', 13000), null, 'jour');
+        check('prix antidaté : une journée inconnue est listée, sans économie', !isset($effI['2026-11-05']) || $effI['2026-11-05']['avant'] === null);
+        assert_equal('saisies en lot : valeurs invalides et jours déjà comptés ignorés', 0, fill_unknown_days(['2026-11-04' => 61, '2026-11-02' => 3, '2027-01-01' => 0, 'x' => 1]));
+        assert_equal('le 4 nov. confirmé à zéro', 1, fill_unknown_days(['2026-11-04' => 0]));
         $jt = array_column(finished_days(), null, 'jour');
-        assert_equal('jour sans saisie (4 nov.) : 0 fumée, sauvé complet', [0, 1250], [$jt['2026-11-04']['fumees'], $jt['2026-11-04']['sauve']]);
+        assert_equal('jour confirmé (4 nov.) : 0 fumée, économie complète', [0, 1250], [$jt['2026-11-04']['fumees'], $jt['2026-11-04']['sauve']]);
+        assert_equal('l\'économie totale monte de cette journée', $avantEco + 1250, money_summary()['depuis']['economie']);
         assert_equal('badge premier jour sans cigarette', 1, (int)q("SELECT COUNT(*) FROM badges_obtenus b JOIN badges d ON d.id = b.badge_id WHERE d.type = 'zero'")->fetchColumn());
 
         section('11. méthode C sur base');
@@ -572,9 +592,27 @@ if (!$racine) {
         start_tracking('2026-11-02');
         for ($i = 0; $i < 22; $i++) $fumer(add_days('2026-11-02', $i) . ' 10:00', 10 + $i % 3);
         $a('2026-12-24 09:00'); ensure_plan();
+        assert_equal('semaines sans aucune saisie : absentes', '2026-11-23', past_weeks(12)[0]['debut']);
+        q('UPDATE plan_jours SET zero_confirme = 1 WHERE termine = 1');
         $sp = past_weeks(12);
         assert_equal('semaines passées : la plus récente d\'abord, sans la semaine en cours', '2026-12-14', $sp[0]['debut']);
         assert_equal('semaines passées : la semaine du 2 nov. a 7 jours et sa somme', [7, 76], [end($sp)['jours'], end($sp)['fumees']]);
+
+        section('jours inconnus');
+        $refaire();
+        $a('2026-12-31 09:00');
+        start_tracking('2026-12-01');
+        ensure_plan();
+        assert_equal('30 jours sans saisie : aucune étape, aucune économie, aucune série', [0, 0, 0, 30], [(int)q('SELECT COUNT(*) FROM badges_obtenus')->fetchColumn(), money_summary()['depuis']['economie'], best_streak(finished_days()), count(unknown_days())]);
+        assert_equal('pas de projection annuelle sur des jours inconnus', null, money_summary()['annee']['depense']);
+        assert_equal('semaine en cours : la limite ne compte pas les 3 jours inconnus (4 jours × 14)', [56, 0], [current_week()['limite'], current_week()['consomme']]);
+        assert_equal('trois journées complétées d\'un coup', 3, fill_unknown_days(['2026-12-28' => 10, '2026-12-29' => 0, '2026-12-30' => 5]));
+        assert_equal('elles comptent ensuite', [3, 15, 27], [count(finished_days()), array_sum(array_column(finished_days(), 'fumees')), count(unknown_days())]);
+        assert_equal('semaine en cours : 98 et 15', [98, 15], [current_week()['limite'], current_week()['consomme']]);
+        assert_equal('une cigarette retirée laisse une journée inconnue, pas un zéro', 28, (function (): int {
+            foreach (q("SELECT id FROM cigarettes WHERE jour = '2026-12-30'")->fetchAll() as $x) correction_remove((int)$x['id']);
+            return count(unknown_days());
+        })());
 
         section('R13 corriger');
         $refaire();

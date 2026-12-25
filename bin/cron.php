@@ -3,7 +3,8 @@ declare(strict_types=1);
 /*
  * Pu d'Puff! cron, every minute, as the app user (see deploy/cron/pudpuff):
  *  1. creates today's row and the missed days, freezes finished days;
- *  2. sends the notifications that are due (only once each, thanks to the unique key of notifications_envois).
+ *  2. sends the notifications that are due (only once each, thanks to the unique key of notifications_envois);
+ *     when no device could be reached, the next run tries again until the window closes.
  * Nothing is sent during quiet hours, and nothing is caught up afterwards (10 minute window).
  * Log: /var/log/pudpuff-cron.log (only when something happens).
  * Dry run without sending anything: php bin/cron.php --essai
@@ -46,14 +47,23 @@ function quiet_hours(int $minute): bool
     return $a < $b ? ($minute >= $a && $minute < $b) : ($minute >= $a || $minute < $b);
 }
 
-/** Send only once per key. */
-function notify(string $type, string $jour, string $cle, string $texte, string $url = '/'): void
+/**
+ * Send only once per key. If every device failed for a temporary reason, the key is freed: the next run tries again,
+ * as long as the caller's window is open. $reessayer is false for a notification without a window.
+ */
+function notify(string $type, string $jour, string $cle, string $texte, string $url = '/', bool $reessayer = true): void
 {
     global $essai;
     if ($essai) { log_line("[essai] $type : $texte"); return; }
     if (q('INSERT IGNORE INTO notifications_envois (type, jour, cle) VALUES (?, ?, ?)', [$type, $jour, $cle])->rowCount() !== 1) return;
     $n = (int)q('SELECT COUNT(*) FROM abonnements_push')->fetchColumn();
-    $ok = $n ? push_all(APP_NAME, $texte, $url) : 0;
+    $temporaires = 0;
+    $ok = $n ? push_all(APP_NAME, $texte, $url, $temporaires) : 0;
+    if ($reessayer && should_retry_push($ok, $temporaires)) {
+        q('DELETE FROM notifications_envois WHERE cle = ?', [$cle]);
+        log_line("$type : aucun appareil joint, nouvel essai à la prochaine minute");
+        return;
+    }
     log_line("$type envoyé à $ok appareil(s) sur $n");
 }
 
@@ -106,7 +116,7 @@ if (setting('notif_achat') === '1' && q('SELECT 1 FROM achats LIMIT 1')->fetchCo
     $dc = current_countdown();
     $reste = $dc ? max(0, (int)$dc['reste']) : current_stock();
     if ($reste < $conso * max(1, setting_int('notif_achat_seuil_jours'))) {
-        notify('achat', $auj, 'achat:' . $auj, notification_text(($dc ? 'Ta cartouche achève' : 'Ton stock achève') . ' : il t\'en reste environ ' . $reste . '. Pense à ton prochain achat.', 'Pense à ton prochain achat.'), '/argent');
+        notify('achat', $auj, 'achat:' . $auj, notification_text(($dc ? 'Ta cartouche achève' : 'Ton stock achève') . ' : il t\'en reste environ ' . $reste . '. Pense à ton prochain achat.', 'Pense à ton prochain achat.'), '/argent', false);
     }
 }
 
