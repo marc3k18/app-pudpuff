@@ -7,14 +7,20 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.drawable.Icon;
 import android.net.Uri;
+import android.os.Build;
 import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
+import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
+import java.util.HashMap;
+import java.util.Map;
 
 public final class WidgetProvider extends AppWidgetProvider {
     private static final String SMOKE = "ca.kaifi.pudpuff.widget.NOTER", UNDO = "ca.kaifi.pudpuff.widget.ANNULER", TICK = "ca.kaifi.pudpuff.widget.TICK";
@@ -71,41 +77,57 @@ public final class WidgetProvider extends AppWidgetProvider {
     }
 
     static RemoteViews views(Context c, long now) {
+        if (Build.VERSION.SDK_INT < 31) return views(c, now, false);
+        // The launcher picks the one that fits, also while the widget is resized
+        Map<SizeF, RemoteViews> sizes = new HashMap<>();
+        sizes.put(new SizeF(100, 40), views(c, now, false));
+        sizes.put(new SizeF(290, 40), views(c, now, true));
+        return new RemoteViews(sizes);
+    }
+
+    static RemoteViews views(Context c, long now, boolean wide) {
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
         State s = Store.load(c);
         s.compute(now);
-        boolean linked = Store.linked(c), over = s.allowed >= 0 && s.smoked > s.allowed;
+        boolean linked = Store.linked(c), known = s.server != null, over = s.allowed >= 0 && s.smoked > s.allowed, undo = linked && s.canUndo(now);
 
-        SpannableString count = new SpannableString(s.server == null ? "\u2026" : s.smoked + (s.allowed >= 0 ? " / " + s.allowed : ""));
-        int slash = count.toString().indexOf(" /");
+        SpannableString count = new SpannableString(!known ? (linked ? "\u2026" : "Pu d'Puff!") : s.smoked + (s.allowed >= 0 ? " / " + s.allowed : ""));
+        int slash = known ? count.toString().indexOf(" /") : -1;
         if (over) count.setSpan(new ForegroundColorSpan(c.getColor(R.color.depasse)), 0, slash, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        if (slash > 0) count.setSpan(new RelativeSizeSpan(.75f), slash, count.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (slash > 0) count.setSpan(new RelativeSizeSpan(.7f), slash, count.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         v.setTextViewText(R.id.compte, count);
-        v.setTextViewText(R.id.compte_nom, over ? (s.smoked - s.allowed) + " de plus" : c.getString(R.string.aujourdhui));
+        if (known) v.setContentDescription(R.id.compte, s.smoked + (s.allowed >= 0 ? " sur " + s.allowed : "") + " aujourd'hui");
 
         long since = Math.max(0, now - s.last);
-        boolean clock = s.last > 0 && since < DAY_MS;
+        // Right after a tap, a narrow widget gives the room of the time (a few minutes) to the undo button
+        boolean time = s.last > 0 && (wide || !undo), clock = time && since < DAY_MS;
         v.setViewVisibility(R.id.temps, clock ? View.VISIBLE : View.GONE);
-        v.setViewVisibility(R.id.temps_texte, clock ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.temps_texte, time && !clock ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.temps_nom, time && wide && !undo ? View.VISIBLE : View.GONE);
         v.setChronometer(R.id.temps, SystemClock.elapsedRealtime() - since, null, clock);
-        if (!clock) v.setTextViewText(R.id.temps_texte, s.last > 0 ? State.longDuration(since) : "\u2026");
-        v.setTextViewText(R.id.temps_nom, s.last > 0 || s.server == null ? c.getString(R.string.depuis) : "aucune notée");
+        if (time && !clock) v.setTextViewText(R.id.temps_texte, State.longDuration(since));
 
-        String notice = !linked ? (s.queue.length() > 0 ? "Accès coupé : relie pour envoyer" : "Pas encore relié")
+        String notice = !linked ? (s.queue.length() > 0 ? "Accès coupé, à relier" : "Touche + pour relier")
             : s.queue.length() > 0 && now - s.queue.optJSONObject(0).optLong("ts") > 15000 ? "En attente du réseau"
-            : s.allowed < 0 && s.server != null ? "Nouvelle journée, sans réseau" : null;
+            : s.allowed < 0 && known ? "Nouvelle journée, sans réseau" : null;
         v.setViewVisibility(R.id.avis, notice == null ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.rangee, notice == null ? View.VISIBLE : View.GONE);
         if (notice != null) v.setTextViewText(R.id.avis, notice);
-        // The notice takes the place of the labels: a 2-cell widget has no room for both
-        v.setViewVisibility(R.id.compte_nom, notice == null ? View.VISIBLE : View.GONE);
-        v.setViewVisibility(R.id.temps_nom, notice == null ? View.VISIBLE : View.GONE);
+        else if (Build.VERSION.SDK_INT < 31) v.setImageViewBitmap(R.id.rangee, Pack.draw(c, s.smoked, s.allowed));
+        else v.setIcon(R.id.rangee, "setImageIcon", Icon.createWithBitmap(Pack.draw(theme(c, Configuration.UI_MODE_NIGHT_NO), s.smoked, s.allowed)),
+                Icon.createWithBitmap(Pack.draw(theme(c, Configuration.UI_MODE_NIGHT_YES), s.smoked, s.allowed)));
 
-        boolean undo = linked && s.canUndo(now);
-        v.setTextViewText(R.id.noter, linked ? (undo ? "Encore une" : c.getString(R.string.noter)) : "Relier le widget");
         v.setViewVisibility(R.id.annuler, undo ? View.VISIBLE : View.GONE);
+        v.setContentDescription(R.id.noter, linked ? c.getString(R.string.noter) : "Relier le widget");
         v.setOnClickPendingIntent(R.id.noter, linked ? self(c, SMOKE) : open(c, "/plus/securite"));
         v.setOnClickPendingIntent(R.id.annuler, self(c, UNDO));
-        v.setOnClickPendingIntent(R.id.valeurs, open(c, "/"));
+        v.setOnClickPendingIntent(R.id.valeurs, open(c, linked ? "/" : "/plus/securite"));
         return v;
+    }
+
+    private static Context theme(Context c, int night) {
+        Configuration k = new Configuration(c.getResources().getConfiguration());
+        k.uiMode = k.uiMode & ~Configuration.UI_MODE_NIGHT_MASK | night;
+        return c.createConfigurationContext(k);
     }
 }

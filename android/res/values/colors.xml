@@ -9,4 +9,8 @@
     <color name="bouton_texte">#1b1204</color>
     <color name="depasse">#8a5a00</color>
     <color name="icone_fond">#0d0c10</color>
+    <color name="papier">#fffdf6</color>
+    <color name="papier_trait">#b7ab93</color>
+    <color name="filtre">#d4893a</color>
+    <color name="megot">#c9c0b0</color>
 </resources>

@@ -3,8 +3,7 @@
     <string name="app">Widget Pu d\'Puff!</string>
     <string name="widget">Pu d\'Puff!</string>
     <string name="widget_description">Ton compte du jour, le temps depuis ta dernière, et un bouton pour en noter une.</string>
-    <string name="aujourdhui">aujourd\'hui</string>
-    <string name="depuis">sans fumer</string>
+    <string name="sans_fumer">sans fumer</string>
     <string name="noter">J\'en ai fumé une</string>
     <string name="annuler">Annuler</string>
 </resources>
