@@ -77,8 +77,9 @@ const duration = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m 
   const ajout = $('#cle-ajout');
   const zone = $('#confirmer');
   /** The server asks who it is first: show the choices. Once confirmed, the add button works again. */
-  const askConfirm = () => { zone.hidden = false; $('#cle-erreur').hidden = true; (zone.querySelector('button, input') || zone).focus(); };
-  const confirmed = () => { zone.hidden = true; $('#cle-erreur').hidden = false; $('#cle-erreur').textContent = 'C\'est confirmé. Touche encore « Ajouter une clé d\'accès ».'; ajout.focus(); };
+  let demande = null; // the button that needed the confirmation
+  const askConfirm = (b) => { demande = b; zone.hidden = false; $('#cle-erreur').hidden = true; (zone.querySelector('button, input') || zone).focus(); };
+  const confirmed = () => { zone.hidden = true; $('#cle-erreur').hidden = false; $('#cle-erreur').textContent = 'C\'est confirmé. Touche encore « ' + demande.textContent.trim() + ' ».'; demande.focus(); };
   if (zone) {
     const cle = $('#confirmer-cle'), mdp = $('#confirmer-mdp');
     if (cle && !ok) cle.hidden = true;
@@ -109,12 +110,30 @@ const duration = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); if (m 
         await postJson('/cle/ajout/verifier', { nom: $('#cle-nom')?.value || '', clientDataJSON: toB64u(c.response.clientDataJSON), attestationObject: toB64u(c.response.attestationObject) });
         location.reload();
       } catch (e) {
-        if (e.data?.confirmer && zone) { askConfirm(); return; }
+        if (e.data?.confirmer && zone) { askConfirm(ajout); return; }
         if (e.name === 'InvalidStateError') e = new Error('Cet appareil a déjà une clé d\'accès pour Pu d\'Puff!.');
         showError(e);
       } finally { ajout.disabled = false; }
     });
   }
+  // Android widget: the server makes a key, the link hands it to the widget app
+  const relier = $('#widget-relier');
+  relier?.addEventListener('click', async () => {
+    const err = $('#widget-erreur'), ouvrir = $('#widget-ouvrir');
+    relier.disabled = true;
+    err.hidden = true;
+    try {
+      const j = await postJson('/plus/securite/widget');
+      ouvrir.href = j.lien;
+      ouvrir.hidden = false;
+      relier.hidden = true;
+      ouvrir.focus();
+    } catch (e) {
+      if (e.data?.confirmer && zone) { askConfirm(relier); return; }
+      err.textContent = e.message;
+      err.hidden = false;
+    } finally { relier.disabled = false; }
+  });
 })();
 
 // ---------- Notifications ----------

@@ -111,7 +111,7 @@ if ($chemin === '/plus/securite') {
     $h .= '<p class="erreur" id="cle-erreur" hidden role="alert"></p>'
         . '<label class="champ" for="cle-nom"><span>Nom de l\'appareil</span><input id="cle-nom" type="text" maxlength="80" value="Mon cellulaire"></label>'
         . '<button type="button" class="btn" id="cle-ajout">' . icon('cle') . ' Ajouter une clé d\'accès</button>'
-        . '<div id="confirmer" class="carte" hidden><h3>Confirme que c\'est bien toi</h3><p>Avant d\'ajouter une clé d\'accès, utilise ' . ($cles ? 'une clé que t\'as déjà ou ton mot de passe actuel' : 'ton mot de passe actuel') . '.</p>'
+        . '<div id="confirmer" class="carte" hidden><h3>Confirme que c\'est bien toi</h3><p>Avant de continuer, utilise ' . ($cles ? 'une clé que t\'as déjà ou ton mot de passe actuel' : 'ton mot de passe actuel') . '.</p>'
         . ($cles ? '<button type="button" class="btn" id="confirmer-cle">' . icon('cle') . ' Avec ma clé d\'accès</button>' : '')
         . (account()['mdp_hash'] ? '<form class="form" id="confirmer-mdp">' . field('mdp', 'Mot de passe actuel', '', 'password', ['id' => 'confirmer-champ', 'autocomplete' => 'current-password', 'required' => true]) . button('Avec mon mot de passe', 'btn secondaire') . '</form>' : '')
         . '</div></section>';
@@ -120,7 +120,28 @@ if ($chemin === '/plus/securite') {
             . field('mdp', 'Nouveau mot de passe', '', 'password', ['autocomplete' => 'new-password', 'required' => true])
             . field('mdp2', 'Encore une fois', '', 'password', ['autocomplete' => 'new-password', 'required' => true]) . button('Changer le mot de passe', 'btn secondaire'))
         . '<p class="petit">Accès perdu? Sur le serveur : <code>php ' . e(APP_ROOT) . '/bin/lien-acces.php</code> donne un nouveau lien, valide 24 heures.</p></section>';
+    $relie = setting(WIDGET_KEY) !== '';
+    $h .= '<section class="bloc" id="widget"><h2>Widget Android</h2>'
+        . '<p>' . ($relie ? 'Un widget est relié. Il voit ton compte du jour et l\'heure de tes deux dernières cigarettes, et il peut en noter une.' : 'Aucun widget relié. Installe d\'abord l\'appli du widget sur ce téléphone.') . '</p>'
+        . '<p class="erreur" id="widget-erreur" hidden role="alert"></p>'
+        . '<div class="rangee"><button type="button" class="btn secondaire" id="widget-relier">' . ($relie ? 'Relier encore' : 'Relier le widget') . '</button>'
+        . '<a class="btn" id="widget-ouvrir" hidden>Ouvrir dans le widget</a></div>'
+        . ($relie ? '<p class="petit">Relier encore coupe l\'ancien accès.</p>' . form('/plus/securite/widget/couper', button('Couper l\'accès du widget', 'lien danger'), 'form-ligne') : '')
+        . '</section>';
     page('Sécurité', $h, '/plus');
+}
+
+/* ---------- Android widget: its own key, shown once, only its hash is kept ---------- */
+
+if ($post && $chemin === '/plus/securite/widget') {
+    if (!recently_confirmed()) json_out(['erreur' => 'Confirme d\'abord que c\'est bien toi.', 'confirmer' => true], 403);
+    json_out(['ok' => true, 'lien' => widget_link(widget_new_key())]);
+}
+
+if ($post && $chemin === '/plus/securite/widget/couper') {
+    setting_set(WIDGET_KEY, '');
+    flash('Le widget n\'a plus accès à tes données.');
+    redirect('/plus/securite');
 }
 
 /* ---------- Notifications ---------- */

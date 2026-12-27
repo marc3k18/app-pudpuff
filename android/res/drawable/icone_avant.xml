@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A cigarette and the red slash, as in the app -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#e8901f" android:pathData="M30 49h16v11h-16z" />
+    <path android:fillColor="#f4f0e2" android:pathData="M46 49h28v11h-28z" />
+    <path android:fillColor="#6f6a64" android:pathData="M74 49h5v11h-5z" />
+    <path android:strokeColor="#d2101a" android:strokeWidth="7" android:strokeLineCap="round" android:pathData="M38 38L70 71" />
+</vector>

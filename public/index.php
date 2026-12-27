@@ -31,6 +31,9 @@ $post = $methodeHttp === 'POST';
 /* Public files: manifest and icons (no session) */
 require __DIR__ . '/../src/routes/publics.php';
 
+/* Android widget: its own key, no session, no cookie */
+require __DIR__ . '/../src/routes/widget.php';
+
 start_session();
 if ($post) check_origin();
 

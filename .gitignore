@@ -8,3 +8,7 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Android signing key and build
+*.jks
+*.apk
