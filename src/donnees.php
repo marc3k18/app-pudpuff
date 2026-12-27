@@ -555,6 +555,13 @@ function current_stock(): int
 
 /* ===================== Recording cigarettes and cravings ===================== */
 
+/** A late event is accepted, but not before day 1 nor more than 30 days back. */
+function event_too_old(int $ts): bool
+{
+    $j = day_of(min($ts, now()));
+    return $j < start_date() || days_between($j, today()) > 30;
+}
+
 /**
  * Record a cigarette (resending the same ID never creates a duplicate).
  * Returns ['ok', 'nouveau', 'jour', 'avant_temps', 'hors_plan'].

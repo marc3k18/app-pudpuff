@@ -1,6 +1,6 @@
 // Pu d'Puff! service worker: cached app shell (offline), notifications.
-const CACHE = 'pudpuff-v1.3.0';
-const STATIC = ['/app.css?v=28', '/app.js?v=15', '/bricolage.woff2'];
+const CACHE = 'pudpuff-v1.4.0';
+const STATIC = ['/app.css?v=28', '/app.js?v=16', '/bricolage.woff2'];
 const COQUILLE = '/';
 
 /** Keep the day screen for offline use, never the sign-in page it redirects to when signed out. */

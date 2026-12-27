@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same palette as public/app.css -->
+    <color name="fond">#fffaf0</color>
+    <color name="fond3">#ebe4d2</color>
+    <color name="texte">#1b1714</color>
+    <color name="texte2">#5d564d</color>
+    <color name="bouton">#d4893a</color>
+    <color name="bouton_texte">#1b1204</color>
+    <color name="depasse">#8a5a00</color>
+    <color name="icone_fond">#0d0c10</color>
+</resources>

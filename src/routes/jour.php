@@ -68,10 +68,8 @@ function handle_event(array $ev): string
     if (!is_valid_uuid($uuid)) return 'identifiant invalide';
     $ts = (int)floor(((float)($ev['ts'] ?? 0)) / 1000);
     if ($ts <= 0) $ts = now();
-    // A late event is accepted, but not before day 1 nor more than 30 days back
     if (in_array($type, ['cigarette', 'envie'], true)) {
-        $j = day_of(min($ts, now()));
-        if ($j < start_date() || days_between($j, today()) > 30) return 'Heure trop ancienne : pas enregistrée.';
+        if (event_too_old($ts)) return 'Heure trop ancienne : pas enregistrée.';
     }
     $id = fn(string $k) => isset($ev[$k]) && is_numeric($ev[$k]) ? (int)$ev[$k] : null;
     switch ($type) {

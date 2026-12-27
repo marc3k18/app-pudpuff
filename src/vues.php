@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 
 const VERSION_CSS = 28;
-const VERSION_JS = 15;
+const VERSION_JS = 16;
 
 function security_headers(): void
 {

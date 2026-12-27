@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/carte" android:clipToOutline="true" android:paddingHorizontal="14dp" android:paddingVertical="10dp">
+    <LinearLayout android:id="@+id/valeurs" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:gravity="center_vertical" android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/compte" android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical"
+                android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="27sp"
+                android:textStyle="bold" android:textColor="@color/texte" android:text="5 / 12" />
+            <TextView android:id="@+id/compte_nom" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:maxLines="1" android:ellipsize="end" android:textSize="12sp" android:textColor="@color/texte2" android:text="@string/aujourdhui" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1.15" android:orientation="vertical">
+            <Chronometer android:id="@+id/temps" android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical"
+                android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="27sp"
+                android:fontFeatureSettings="tnum" android:textStyle="bold" android:textColor="@color/texte" />
+            <TextView android:id="@+id/temps_texte" android:layout_width="match_parent" android:layout_height="34dp" android:gravity="center_vertical"
+                android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="14sp" android:autoSizeMaxTextSize="27sp"
+                android:textStyle="bold" android:textColor="@color/texte" android:visibility="gone" />
+            <TextView android:id="@+id/temps_nom" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:maxLines="1" android:ellipsize="end" android:textSize="12sp" android:textColor="@color/texte2" android:text="@string/depuis" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/avis" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="4dp"
+        android:maxLines="1" android:ellipsize="end" android:textSize="12sp" android:textColor="@color/texte2" android:visibility="gone" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:orientation="horizontal">
+        <TextView android:id="@+id/noter" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="@drawable/bouton" android:gravity="center" android:maxLines="1" android:paddingHorizontal="8dp"
+            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="10sp" android:autoSizeMaxTextSize="15sp" android:textStyle="bold" android:textColor="@color/bouton_texte" android:text="@string/noter" />
+        <TextView android:id="@+id/annuler" android:layout_width="wrap_content" android:layout_height="match_parent" android:layout_marginStart="8dp"
+            android:paddingHorizontal="12dp" android:background="@drawable/secondaire" android:gravity="center" android:maxLines="1"
+            android:textSize="14sp" android:textColor="@color/texte" android:text="@string/annuler" android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

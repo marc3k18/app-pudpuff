@@ -2,9 +2,13 @@
 declare(strict_types=1);
 // Pu d'Puff! changelog, shown in the app (in French). The first entry gives APP_VERSION; the CACHE name in public/sw.js must contain pudpuff-v followed by this version.
 
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.4.0';
 
 const CHANGELOG = [
+    ['1.4.0', '2026-12-27', [
+        'Nouveau widget Android : ton compte du jour sur ce qui est permis, le temps depuis ta dernière, et un bouton pour en noter une sans ouvrir l\'appli.',
+        'Sécurité : relie le widget à ton compte, ou coupe son accès.',
+    ]],
     ['1.3.0', '2026-12-25', [
         'Une journée sans saisie ne compte plus comme un zéro : elle reste en dehors des chiffres tant que tu n\'as pas répondu.',
         'Suivi : complète plusieurs journées sans saisie d\'un coup.',

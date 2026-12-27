@@ -17,6 +17,7 @@ It is built for a single user on an Android phone and keeps working offline.
 - **Carton countdown** and **money**: what was spent, what was saved, per week and per carton.
 - **Progress**: week view, past weeks, 30/90/365 day trends, streaks and badges.
 - **Quit path**: target, "when X, then Y" plans, curated help resources, quit preparation checklist.
+- **Android widget** (`android/`): count of the day, time since the last one, a button to record one. Works offline too.
 - **Offline first**: every event gets an ID created on the phone and is queued in IndexedDB, so a resend never
   creates a duplicate.
 - **Notifications**: Web Push (VAPID), with a discreet mode that shows no numbers on the lock screen.
@@ -72,6 +73,7 @@ It is built for a single user on an Android phone and keeps working offline.
 | `src/images.php` | Logo and icon generation with GD |
 | `src/changelog.php` | `APP_VERSION` and the in-app "What's new" list |
 | `public/app.js`, `public/app.css`, `public/sw.js` | Client UI, offline queue, service worker |
+| `android/` | Home screen widget: a small Java app without dependency, built by `android/build.sh`. It uses `/api/widget` (`src/routes/widget.php`) with its own key |
 | `bin/cron.php` | Per-minute job |
 | `bin/lien-acces.php` | One-time access link |
 | `bin/icones.php` | Rebuild icons from a logo |
